@@ -81,17 +81,16 @@ for(const id of ids){if(ficam.includes(id))await sala.child("jogadores/"+id+"/pr
 estado={fase:"lobby",config,host:ficam.includes(eu)?eu:ficam[0]};await salvaEstado()}
 // cada jogador manda a decisão na hora: voltar=true, sair=false; todos decidiram -> 3s e reabre; 30s sem decidir -> reabre só com quem quis voltar
 async function verificarVoltas(){if(voltando||!sala||!estado||estado.fase!=="fim")return;voltando=true;
+setTimeout(()=>voltando=false,5000);
 try{const [snapJog,snapVoltas]=await Promise.all([sala.child("jogadores").get(),sala.child("voltas").get()]);
 const atuais=snapJog.val()||{},voltas=snapVoltas.val()||{},ids=Object.keys(atuais);
 if(!ids.includes(eu))return;
-if(!host&&!atuais[estado.host]){const r=await sala.child("estado/host").transaction(a=>a===estado.host?eu:a);if(r.committed)host=true}
-if(!host)return;
-if(!estado.fimPrazo){estado.fimPrazo=agora()+30000;await salvaEstado();return}
+if(!estado.fimPrazo){if(host){estado.fimPrazo=agora()+30000;await salvaEstado()}return}
 const todosDecidiram=ids.length&&ids.every(id=>id in voltas),prazoPassou=agora()>=estado.fimPrazo;
 if(prazoPassou){voltaAgendada=false;await reabrirSala(ids,voltas)}
 else if(todosDecidiram&&!voltaAgendada){voltaAgendada=true;setTimeout(async()=>{voltaAgendada=false;
 if(estado&&estado.fase==="fim"){const [j,v]=await Promise.all([sala.child("jogadores").get(),sala.child("voltas").get()]);
-await reabrirSala(Object.keys(j.val()||{}),v.val()||{})}},3000)}}catch(e){}finally{voltando=false}}
+await reabrirSala(Object.keys(j.val()||{}),v.val()||{})}},3000)}}catch(e){const aviso=$("fimAviso");if(aviso)aviso.textContent="Erro ao reabrir a sala: "+(e.code||e.message||e)}finally{voltando=false}}
 setInterval(()=>{if(estado&&estado.fase==="fim"){verificarVoltas();
 const falta=estado.fimPrazo?Math.max(0,Math.ceil((estado.fimPrazo-agora())/1000)):30;
 const aviso=$("fimAviso");if(aviso&&!aviso.dataset.decidiu)aviso.textContent="Volte para a sala ou saia — a sala reabre em "+falta+"s."}},1000);
