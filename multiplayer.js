@@ -32,7 +32,7 @@ $("perfilFoto").src=$("fotoResumo").src=fotoSegura(perfil.foto);$("perfilFoto").
 $("perfilNome").textContent=$("nomeResumo").textContent=perfil.apelido;$("perfilStats").textContent=$("statsResumo").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
 $("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=$("apagarConta").hidden=false}catch(e){avisoPerfil("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
 // nome e foto do perfil são escolhidos pelo jogador, não vêm do Gmail
-const fotoSegura=f=>typeof f==="string"&&(f.startsWith("data:image/")&&f.length<200000||/^https:\/\/[a-z0-9.-]*googleusercontent\.com\//.test(f))?f:"";
+const fotoSegura=f=>typeof f==="string"&&(((f.startsWith("data:image/jpeg")||f.startsWith("data:image/png")||f.startsWith("data:image/webp"))&&f.length<200000)||/^https:\/\/([a-z0-9-]+\.)*googleusercontent\.com\//.test(f))?f:"";
 // apelido de perfil é único, como um identificador: fica reservado em apelidos/<chave>
 const chaveApelido=nome=>nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
 async function reservarApelido(nome){const chave=chaveApelido(nome);if(!chave||!usuario)return false;
@@ -123,7 +123,7 @@ if(estado.fase==="lobby"){const convidados=ids.filter(id=>id!==estado.host),pron
 $("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=String(jogadores[id].nome||jogadores[id]).slice(0,16)+(id===eu?" (você)":"")+(id===estado.host?" · host":jogadores[id].pronto?" · ✓ pronto":" · aguardando");return li}));
 $("pronto").hidden=host;$("pronto").textContent=jogadores[eu]&&jogadores[eu].pronto?"Cancelar pronto":"Estou pronto";
 $("iniciar").disabled=ids.length<2||(host&&!ativas().length)||prontos<convidados.length;
-$("iniciar").textContent=convidados.length&&prontos<convidados.length?"Aguardando prontos ("+prontos+"/"+convidados.length+")":"Começar";$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(config.universos.length?config.universos:["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
+$("iniciar").textContent=convidados.length&&prontos<convidados.length?"Aguardando prontos ("+prontos+"/"+convidados.length+")":"Começar";$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(Array.isArray(config.universos)&&config.universos.length?config.universos.slice(0,50):["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
 desenharPecas();
 const atual=estado.vez||ids.find(id=>estado.vidas[id]>0);
 // o jogador da vez fica no centro: anterior à esquerda, próximos à direita
@@ -154,7 +154,7 @@ const minha=estado.fase==="jogo"&&estado.vez===eu;$("palpite").disabled=!minha;i
 $("fimOnline").hidden=estado.fase!=="fim";if(estado.fase==="jogo"){$("voltarSala").disabled=false;$("fimAviso").textContent=""}
 if(estado.fase==="fim"){const ordemRanking=[...estado.ordem].sort((a,b)=>((estado.vidas[b]>0)-(estado.vidas[a]>0))||((estado.pontos||{})[b]||0)-((estado.pontos||{})[a]||0)||estado.vidas[b]-estado.vidas[a]);
 $("ranking").replaceChildren(...ordemRanking.map((id,i)=>{const li=document.createElement("li");li.textContent=(i+1)+"º "+estado.nomes[id]+(id===eu?" (você)":"")+" — "+((estado.pontos||{})[id]||0)+" acertos · "+Math.max(estado.vidas[id],0)+" vidas"+(id===estado.vencedor?" · venceu":"");return li}))}
-$("pede").textContent=estado.fase==="fim"?"Fim de jogo!":config.modo==="morte"?"":estado.letra?"comece com: "+estado.letra.toUpperCase():"Qualquer nome";$("onmsg").textContent=estado.msg||""}
+$("pede").textContent=estado.fase==="fim"?"Fim de jogo!":config.modo==="morte"?"":estado.letra?"comece com: "+estado.letra.toUpperCase():"Qualquer nome";$("onmsg").textContent=String(estado.msg||"").slice(0,120)}
 const salvaEstado=()=>sala.child("estado").set(estado);
 function proximo(){digitando="";if(sala)sala.child("digitando").remove();const o=estado.ordem,vivos=o.filter(id=>estado.vidas[id]>0);
 if(vivos.length<2){estado.fase="fim";estado.vez="";estado.vencedor=vivos[0]||"";estado.msg=(estado.nomes[vivos[0]]||"Ninguém")+" venceu!";return}
