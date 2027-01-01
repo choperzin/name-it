@@ -1,0 +1,75 @@
+:root{--paper:#f7f8fa;--ink:#16181d;--line:#c5d0de;--red:#a3121f;--soft:#5b6270;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{--paper:#15171c;--ink:#e9ebf0;--line:#323a49;--red:#ff6b74;--soft:#9aa2b1;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/30px Alegreya,Georgia,serif}
+main{max-width:900px;margin:auto;padding:20px}
+h1{font:700 44px/56px Kalam,cursive;margin:0 0 12px}
+h2{font-size:22px;margin:16px 0 6px}
+button,input{font:inherit;color:inherit}
+button{background:var(--ink);color:var(--paper);border:0;padding:8px 18px;font-weight:700;margin:4px 4px 4px 0;cursor:pointer}
+button:disabled{opacity:.4}
+input:not([type=checkbox]){background:none;border:0;border-bottom:2px solid var(--red);width:100%;padding:4px 0}
+input[type=number]{width:80px!important}
+label,li{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+label span,li span{flex:1}
+ul{list-style:none;padding:0;margin:0}
+small{color:var(--soft);font-size:14px}
+#tempo{font-size:40px;color:var(--red);font-weight:700}
+#nome{font:26px Kalam,cursive}
+#menu{text-align:center;padding-top:10vh}
+#menu button{display:block;width:240px;margin:10px auto}
+@media(min-width:600px){.duas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 32px;align-items:start}#sala:not([hidden]){display:grid;grid-template-columns:1fr 1.2fr;gap:0 32px;align-items:start}#sala>div:first-child{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}}
+[hidden]{display:none!important}
+#preparo,#fim,#config{max-width:520px;margin:auto}
+.card,#fim>div{border:1px solid var(--line);border-radius:14px;padding:4px 16px 14px;margin-bottom:14px}
+button{border-radius:10px;transition:transform .12s,opacity .2s}
+button:active{transform:scale(.95)}
+summary{font-weight:700;font-size:20px;padding-top:8px;cursor:pointer}
+section:not([hidden])>*{animation:entra .35s ease backwards}
+section>:nth-child(2){animation-delay:.08s!important}
+section>:nth-child(3){animation-delay:.16s!important}
+section>:nth-child(4){animation-delay:.24s!important}
+#achados li:first-child{animation:pula .35s ease}
+.urgente{animation:pulsa .5s ease infinite alternate;display:inline-block}
+.bate{animation:pula .3s ease;display:inline-block}
+.erro{animation:treme .3s}
+@keyframes entra{from{opacity:0;transform:translateY(16px)}}
+@keyframes pula{from{opacity:0;transform:scale(1.25)}}
+@keyframes pulsa{to{transform:scale(1.2)}}
+@keyframes treme{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+progress{display:block;width:100%;accent-color:var(--red)}
+li img{border-radius:6px}
+#sugestoes li,#fila li{animation:entra .3s ease backwards}
+select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px}
+#coracoes{color:var(--red)}
+/* partida online: palco escuro em tela cheia, como no desenho do usuário */
+#partida{background:#1a1a1a;color:#f2f2f2;position:fixed;inset:0;overflow:auto;padding:20px;text-align:center;z-index:10}
+#topoPartida{display:grid;grid-template-columns:1fr minmax(180px,720px) 1fr;align-items:center;gap:16px;width:100%;margin:auto}
+.sairPartida{background:#ff2e2e;color:#1a1a1a;border-radius:999px;margin:0;justify-self:start}
+#barraFundo{background:#a8a8a8;border-radius:999px;height:34px;overflow:hidden;position:relative}
+#barraTempo{background:#7ed957;height:100%;width:100%;border-radius:999px;transition:width .25s linear,background-color .25s linear;position:absolute;left:0;top:0;margin:0}
+#ontempo{font-size:34px;justify-self:start;text-align:left;transition:color .25s linear}
+#pede{display:block;font-size:26px;font-weight:400;margin:14px 0 4px;min-height:36px}
+#pecas{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px auto 10px;width:100%;max-width:1060px;min-height:clamp(56px,10vw,84px)}
+.peca{background:#fff;color:#111;border-radius:14px;width:clamp(44px,8vw,72px);height:clamp(56px,10vw,84px);display:flex;align-items:center;justify-content:center;font:700 clamp(32px,6vw,50px)/1 Alegreya,Georgia,serif;opacity:.85}
+.peca.atual{opacity:1;box-shadow:0 0 0 4px #ff2e2e}
+.peca.espaco{background:none;box-shadow:none;width:28px}
+#onmsg{min-height:30px;color:#cfd6e4}
+#mesa{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:22px;margin:44px auto 10px}
+#mesa li{border:0;flex-direction:column;gap:2px;text-align:center;opacity:.8}
+#mesa li.vez{opacity:1}
+#mesa .ultimo{display:flex;gap:4px;justify-content:center;min-height:34px;align-items:center}
+#mesa .mini{background:#fff;color:#111;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px}
+#mesa .mini.espaco{background:none;width:14px}
+#mesa .avatar{background:#d9d9d9;border-radius:50%;width:92px;height:92px;position:relative;margin:auto}
+#mesa .avatar::after{content:"";background:#fff;border-radius:50%;width:42%;height:42%;position:absolute;top:14%;left:29%}
+#mesa li.vez .avatar{width:150px;height:150px}
+#mesa li.fora{opacity:.35}
+#mesa .coracoes{font-size:34px;line-height:1.1}
+#mesa .coracoes .cheio{color:#ff2e2e}
+#mesa .coracoes .apagado{color:#8a8a8a}
+/* sem caixa de texto visível: as peças são a digitação; o campo fica escondido só para captar o teclado */
+#fp{position:absolute;left:50%;bottom:8px;width:200px;margin:0;transform:translateX(-50%)}
+#palpite{opacity:0;height:1px;padding:0;border:0}
+#mesa li.espacador{width:92px;visibility:hidden}

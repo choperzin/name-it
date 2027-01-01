@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name It</title>
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<section id="menu">
+<h1>Name It</h1>
+<button data-ir="preparo">Jogar</button>
+<button data-ir="online">Jogar com amigos</button>
+<button data-ir="config">Configurações</button>
+</section>
+<section id="config" hidden>
+<h2>Configurações</h2>
+<button id="mudo"></button>
+<button data-ir="menu">Voltar</button>
+</section>
+<section id="preparo" hidden>
+<details class="card" open><summary>Configurações</summary>
+<label><span>Modo</span><select id="modo"><option value="classico">Clássico</option><option value="morte">Morte súbita</option><option value="corrente">Corrente</option><option value="iniciais">Iniciais</option></select></label>
+<small id="regra"></small>
+<label class="relogio"><span>Tempo inicial (segundos)</span><input type="number" id="inicial" min="10" max="900"></label>
+<label class="relogio"><span>Segundos por acerto</span><input type="number" id="bonus" min="0" max="30"></label>
+<label class="morte"><span>Tentativas</span><input type="number" id="vidas" min="1" max="20"></label>
+<label class="morte"><span>Tempo limite por nome</span><input type="checkbox" id="limite"></label>
+<label class="morte limite"><span>Segundos por nome</span><input type="number" id="segundos" min="3" max="60"></label>
+</details>
+<details class="card" id="cardUniversos" open><summary>Universos na partida</summary>
+<div id="universos"></div>
+</details>
+<details class="card" id="cardImportar"><summary>+ Importar anime</summary>
+<input id="busca" placeholder="Nome do anime" aria-label="Nome do anime">
+<div id="status" aria-live="polite"></div>
+<ul id="sugestoes"></ul>
+<h2 id="titulofila" hidden>Importando</h2>
+<ul id="fila"></ul>
+</details>
+<div class="acoes"><button id="comecar">Começar</button><button data-ir="menu">Voltar</button></div>
+</section>
+<section id="jogo" class="duas" hidden>
+<div>
+<div><span id="tempo"></span> · <b id="placar"></b></div>
+<div><b id="coracoes"></b><b id="letra"></b></div>
+<form id="f"><input id="nome" autocomplete="off" spellcheck="false" placeholder="Escreva um nome" aria-label="Nome do personagem"></form>
+<div id="aviso" aria-live="polite"></div>
+<button id="encerrar">Encerrar partida</button>
+</div>
+<ul id="achados"></ul>
+</section>
+<section id="fim" hidden>
+<div>
+<h2 id="total"></h2>
+<button id="denovo">Jogar de novo</button><button data-ir="preparo">Mudar partida</button><button data-ir="menu">Início</button>
+</div>
+<div><h2>O que você lembrou</h2><ul id="seus"></ul></div>
+</section>
+<section id="online" hidden>
+<h2>Jogar com amigos</h2>
+<input id="apelido" placeholder="Seu apelido" maxlength="16">
+<button id="criar">Criar sala</button>
+<input id="codigo" placeholder="Código da sala" maxlength="5">
+<button id="entrar">Entrar</button>
+<div id="onaviso" aria-live="polite"></div>
+<small>Quem cria a sala configura a partida e escolhe os universos dentro da sala.</small>
+<div><button data-ir="menu">Voltar</button></div>
+</section>
+<section id="sala" hidden>
+<div>
+<h2>Sala <span id="cod"></span></h2>
+<button id="convite">Copiar convite</button>
+<ul id="lobby"></ul>
+<button id="iniciar">Começar</button><button class="sair">Sair</button>
+</div>
+<div>
+<details class="card" open><summary>Configurações</summary>
+<label><span>Modo</span><select id="onmodo"><option value="corrente">Corrente</option><option value="morte">Morte súbita</option><option value="iniciais">Iniciais</option></select></label>
+<small id="onregra"></small>
+<label><span>Segundos por turno</span><input type="number" id="cfgtempo" min="5" max="60"></label>
+<label><span>Vidas</span><input type="number" id="cfgvidas" min="1" max="10"></label>
+<small id="cfgdono">Só quem criou a sala pode mudar.</small>
+</details>
+<div id="salaCards"></div>
+<details class="card" id="cardResumoUniversos" open hidden><summary>Universos na partida</summary>
+<ul id="onuniversos"></ul>
+</details>
+</div>
+</section>
+<section id="partida" hidden>
+<div id="topoPartida">
+<button class="sair sairPartida">Sair</button>
+<div id="barraFundo"><div id="barraTempo"></div></div>
+<div id="ontempo"></div>
+</div>
+<div><b id="pede"></b></div>
+<div id="pecas" aria-live="polite" aria-label="O que o jogador da vez está digitando"></div>
+<div id="onmsg" aria-live="polite"></div>
+<ul id="mesa"></ul>
+<form id="fp"><input id="palpite" autocomplete="off" maxlength="30" aria-label="Nome do personagem"></form>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="script.js"></script>
+<script src="multiplayer.js"></script>
+</body>
+</html>
