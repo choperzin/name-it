@@ -11,7 +11,7 @@ function ligarAudio(){try{audio=audio||new AudioContext;audio.resume()}catch(e){
 // quem vira host no meio da partida assume o papel de juiz, com o elenco e os já ditos guardados na sala
 async function ativarJuiz(){if(juizAtivo||!sala)return;juizAtivo=true;
 if(estado&&estado.fase==="jogo"){try{const elenco=(await sala.child("elenco").get()).val(),ditos=(await sala.child("feitos").get()).val()||[];if(elenco){lista=elenco;feitos=new Set(lista.filter(c=>ditos.includes(c.n)))}}catch(e){}}
-sala.child("jogadas").on("child_added",s=>{julgar(s.val());s.ref.remove()});
+sala.child("jogadas").on("child_added",s=>{try{const j=s.val();if(j&&typeof j.texto==="string")julgar(j)}catch(e){}finally{s.ref.remove()}});
 sala.child("jogadores").on("child_removed",s=>saiu(s.key));setInterval(relogioHost,300)}
 // se o host sumiu (saiu ou caiu), um dos que ficaram assume a sala em vez de ela fechar
 function verificarHost(){if(!sala||!estado||host||!estado.host||jogadores[estado.host]||!jogadores[eu])return;
@@ -23,15 +23,16 @@ if(firebase.auth)firebase.auth().onAuthStateChanged(mudouUsuario);return true}
 async function mudouUsuario(user){usuario=user;
 if(!user){perfil=null;$("perfilFoto").hidden=$("fotoResumo").hidden=true;$("perfilNome").textContent=$("nomeResumo").textContent="Jogando como convidado";$("perfilStats").textContent="Entre com o Google para guardar apelido, foto e vitórias.";$("statsResumo").textContent="";$("entrarGoogle").hidden=false;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=$("apagarConta").hidden=true;return}
 try{const ref=db.ref("usuarios/"+user.uid);perfil=(await ref.get()).val();
-if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil);
+if(!perfil){perfil={apelido:"Jogador"+Math.floor(100+Math.random()*900),foto:"",partidas:0,vitorias:0};await ref.set(perfil);
 let tentativa=perfil.apelido;while(!(await reservarApelido(tentativa)))tentativa=(perfil.apelido.slice(0,12)+Math.floor(100+Math.random()*900)).slice(0,16);
 if(tentativa!==perfil.apelido){perfil.apelido=tentativa;await ref.child("apelido").set(tentativa)}}
 else if(!(await reservarApelido(perfil.apelido)))avisoPerfil("Seu apelido já está em uso por outra conta. Escolha outro e toque em Salvar nome.")
 if(perfil.apelido)$("apelido").value=$("perfilApelido").value=perfil.apelido;
-$("perfilFoto").src=$("fotoResumo").src=perfil.foto||user.photoURL||"";$("perfilFoto").hidden=$("fotoResumo").hidden=!$("perfilFoto").src;
+$("perfilFoto").src=$("fotoResumo").src=fotoSegura(perfil.foto);$("perfilFoto").hidden=$("fotoResumo").hidden=!$("perfilFoto").src;
 $("perfilNome").textContent=$("nomeResumo").textContent=perfil.apelido;$("perfilStats").textContent=$("statsResumo").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
 $("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=$("apagarConta").hidden=false}catch(e){avisoPerfil("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
 // nome e foto do perfil são escolhidos pelo jogador, não vêm do Gmail
+const fotoSegura=f=>typeof f==="string"&&(f.startsWith("data:image/")&&f.length<200000||/^https:\/\/[a-z0-9.-]*googleusercontent\.com\//.test(f))?f:"";
 // apelido de perfil é único, como um identificador: fica reservado em apelidos/<chave>
 const chaveApelido=nome=>nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
 async function reservarApelido(nome){const chave=chaveApelido(nome);if(!chave||!usuario)return false;
@@ -53,11 +54,12 @@ img.src=URL.createObjectURL(arquivo)}
 async function apagarConta(){if(!usuario||!perfil)return;
 if(prompt("Isso apaga seu perfil, sua foto, seu histórico e libera seu apelido. Não tem volta.\nDigite APAGAR para confirmar:")!=="APAGAR")return;
 try{const uid=usuario.uid,chave=chaveApelido(perfil.apelido||"");
+await usuario.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+if(sala&&eu)await sala.child("jogadores/"+eu).remove();
+esquecerSala();
 if(chave)await db.ref("apelidos/"+chave).transaction(atual=>atual===uid?null:atual);
 await db.ref("usuarios/"+uid).remove();
-try{await usuario.delete()}
-catch(e){if(e.code!=="auth/requires-recent-login")throw e;
-await usuario.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());await usuario.delete()}
+await usuario.delete()
 avisoPerfil("Conta apagada. Você voltou a ser convidado.")}
 catch(e){avisoPerfil("Não consegui apagar a conta ("+(e.code||e.message)+").")}}
 async function entrarGoogle(){if(!ligar()||!firebase.auth)return avisoPerfil("Login indisponível agora.");
@@ -76,8 +78,11 @@ async function verificarVoltas(){if(!host||!sala||!estado||estado.fase!=="fim")r
 const voltas=(await sala.child("voltas").get()).val()||{},ids=Object.keys(jogadores);
 if(ids.length&&ids.every(id=>voltas[id])){await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
 Object.keys(jogadores).forEach(id=>sala.child("jogadores/"+id+"/pronto").set(false));estado={fase:"lobby",config,host:eu};await salvaEstado()}}
-async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
-const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
+let entrando=false;
+async function entrar(criar){if(entrando)return;entrando=true;$("criar").disabled=$("entrar").disabled=true;try{await entrarSala(criar)}finally{entrando=false;$("criar").disabled=$("entrar").disabled=false}}
+async function entrarSala(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
+const alfabeto="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",novoCod=()=>[...crypto.getRandomValues(new Uint8Array(5))].map(n=>alfabeto[n%alfabeto.length]).join("");
+let cod=criar?novoCod():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{
 if(usuario&&perfil&&perfil.apelido!==nome){if(!(await reservarApelido(nome)))return aviso("Esse apelido já está em uso. Escolha outro.");
 perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=$("nomeResumo").textContent=nome;$("perfilApelido").value=nome}
@@ -87,14 +92,17 @@ sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
 if(!criar&&(!atual||atual.estado.fase!=="lobby"))return aviso("Sala não encontrada ou já começou.");
 if(!criar&&Object.keys(atual.jogadores||{}).length>=8)return aviso("Sala cheia.");
 if(!criar&&Object.values(atual.jogadores||{}).some(j=>chaveApelido(j.nome||j)===chaveApelido(nome)))return aviso("Já tem alguém com esse apelido na sala.");
-host=criar;const p=sala.child("jogadores").push();eu=p.key;
-if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};await sala.set({estado:{fase:"lobby",config,host:eu}})}
-await p.set({nome,foto:(perfil&&perfil.foto)||(usuario&&usuario.photoURL)||"",uid:usuario?usuario.uid:""});p.onDisconnect().remove();
+host=criar;let p=sala.child("jogadores").push();eu=p.key;
+if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};
+let tentativas=0;while(true){const r=await sala.transaction(atual=>atual===null?{estado:{fase:"lobby",config,host:eu}}:undefined);
+if(r.committed)break;if(++tentativas>10)return aviso("Não consegui criar a sala. Tente de novo.");
+cod=novoCod();sala=db.ref("salas/"+cod);p=sala.child("jogadores").push();eu=p.key}}
+await p.set({nome,foto:fotoSegura(perfil&&perfil.foto),logado:!!usuario,pronto:false});p.onDisconnect().remove();
 sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();verificarVoltas();desenhar()});
 sala.child("fotos").on("value",s=>{fotosSala=s.val()||{};desenhar()});
-sala.child("digitando").on("value",s=>{digitando=(s.val()&&s.val().texto)||"";desenharPecas()});
+sala.child("digitando").on("value",s=>{const d=s.val();digitando=d&&estado&&d.id===estado.vez?String(d.texto||"").slice(0,30):"";desenharPecas()});
 sala.child("estado").on("value",s=>{if(!s.exists()){alert("A sala foi fechada.");return sair()}const antes=estado;estado=s.val();if(estado.config)config={tempo:15,vidas:3,modo:"corrente",universos:[],...estado.config};
-const eraHost=host;host=estado.host===eu;if(host&&!eraHost)ativarJuiz();$("iniciar").hidden=!host;
+const eraHost=host;host=estado.host===eu;if(host&&!eraHost){ativarJuiz();verificarVoltas()}$("iniciar").hidden=!host;
 if(host&&estado.fase==="lobby")$("salaCards").append($("cardUniversos"),$("cardImportar"));
 if(!antes||antes.fase!==estado.fase)tela(estado.fase==="lobby"?"sala":"partida");
 if(estado.fase==="jogo")partidaContada=false;
@@ -107,9 +115,12 @@ guardarSala(cod);sala.child("voltas").on("value",()=>verificarVoltas());$("cod")
 function desenharPecas(){const caixa=$("pecas");if(!caixa)return;const texto=config.modo==="classico"?"":digitando.toUpperCase();
 const letras=texto?[...texto]:[];caixa.classList.toggle("muitas",texto.length>15);
 caixa.replaceChildren(...letras.map((l,i)=>{const s=document.createElement("span");s.className="peca"+(i===letras.length-1&&texto?" atual":"")+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}))}
-function desenhar(){if(!estado)return;const ids=estado.fase==="lobby"?Object.keys(jogadores):estado.ordem;
+function desenhar(){if(!estado||typeof estado!=="object")return;
+if(estado.fase!=="lobby"&&(!Array.isArray(estado.ordem)||!estado.vidas||!estado.nomes))return;
+config.tempo=Math.min(60,Math.max(5,+config.tempo||15));config.vidas=Math.min(10,Math.max(1,+config.vidas||3));
+const ids=estado.fase==="lobby"?Object.keys(jogadores):estado.ordem;
 if(estado.fase==="lobby"){const convidados=ids.filter(id=>id!==estado.host),prontos=convidados.filter(id=>jogadores[id]&&jogadores[id].pronto).length;
-$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=(jogadores[id].nome||jogadores[id])+(id===eu?" (você)":"")+(id===estado.host?" · host":jogadores[id].pronto?" · ✓ pronto":" · aguardando");return li}));
+$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=String(jogadores[id].nome||jogadores[id]).slice(0,16)+(id===eu?" (você)":"")+(id===estado.host?" · host":jogadores[id].pronto?" · ✓ pronto":" · aguardando");return li}));
 $("pronto").hidden=host;$("pronto").textContent=jogadores[eu]&&jogadores[eu].pronto?"Cancelar pronto":"Estou pronto";
 $("iniciar").disabled=ids.length<2||(host&&!ativas().length)||prontos<convidados.length;
 $("iniciar").textContent=convidados.length&&prontos<convidados.length?"Aguardando prontos ("+prontos+"/"+convidados.length+")":"Começar";$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(config.universos.length?config.universos:["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
@@ -125,10 +136,10 @@ $("mesa").replaceChildren(...ordemTela.map(id=>{if(!id){const vazio=document.cre
 const li=document.createElement("li");li.dataset.id=id;li.className=(atual===id?"vez":"")+(estado.vidas[id]?"":" fora");
 // acima do último jogador, em miniaturas, o que ele digitou por último
 const ultimo=document.createElement("div");ultimo.className="ultimo";
-if(estado.ultimo&&estado.ultimo.id===id&&config.modo!=="classico")ultimo.replaceChildren(...[...estado.ultimo.texto.toUpperCase()].map(l=>{const s=document.createElement("span");s.className="mini"+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}));
+if(estado.ultimo&&estado.ultimo.id===id&&config.modo!=="classico")ultimo.replaceChildren(...[...String(estado.ultimo.texto||"").slice(0,30).toUpperCase()].map(l=>{const s=document.createElement("span");s.className="mini"+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}));
 const avatar=document.createElement("div");avatar.className="avatar";
-const fotoJogador=fotosSala[id]||(estado.fotos&&estado.fotos[id]);if(fotoJogador){avatar.classList.add("comFoto");const img=document.createElement("img");img.src=fotoJogador;img.alt="";avatar.append(img)}
-const nome=document.createElement("span");nome.textContent=estado.nomes[id]+(id===eu?" (você)":"");
+const fotoJogador=fotoSegura(fotosSala[id]||(estado.fotos&&estado.fotos[id]));if(fotoJogador){avatar.classList.add("comFoto");const img=document.createElement("img");img.src=fotoJogador;img.alt="";avatar.append(img)}
+const nome=document.createElement("span");nome.textContent=String(estado.nomes[id]||"Jogador").slice(0,16)+(id===eu?" (você)":"");
 li.append(ultimo,avatar,nome);
 if(id===atual){const coracoes=document.createElement("div");coracoes.className="coracoes";
 coracoes.replaceChildren(...Array.from({length:config.vidas},(_,i)=>{const s=document.createElement("span");s.className=i<estado.vidas[id]?"cheio":"apagado";s.textContent="❤";return s}));
@@ -151,7 +162,7 @@ let i=o.indexOf(estado.vez);do{i=(i+1)%o.length}while(!estado.vidas[o[i]]);estad
 // sorteia entre letras que ainda têm pelo menos 3 personagens, sem repetir a anterior se der
 function sortearLetra(){const n={};(lista||[]).forEach(c=>{if(!feitos.has(c))new Set(c.k.map(k=>k[0])).forEach(l=>{if(l>="a"&&l<="z")n[l]=(n[l]||0)+1})});let op=Object.keys(n).filter(l=>n[l]>=3&&l!==estado.letra);if(!op.length)op=Object.keys(n).filter(l=>l!==estado.letra);if(!op.length)op=Object.keys(n);estado.letra=op[Math.floor(Math.random()*op.length)]||""}
 function iniciar(){ligarAudio();if(!preparar())return alert("Marque pelo menos um universo na sala.");
-const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:Object.fromEntries(ordem.map(i=>[i,jogadores[i].nome||jogadores[i]])),vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),pontos:Object.fromEntries(ordem.map(i=>[i,0])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("fotos").set(Object.fromEntries(ordem.map(i=>[i,jogadores[i].foto||""])));sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
+const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:Object.fromEntries(ordem.map(i=>[i,jogadores[i].nome||jogadores[i]])),vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),pontos:Object.fromEntries(ordem.map(i=>[i,0])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("voltas").remove();sala.child("fotos").set(Object.fromEntries(ordem.map(i=>[i,jogadores[i].foto||""])));sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
 function julgar({id,texto}){if(!host||!lista||!estado||estado.fase!=="jogo"||id!==estado.vez)return;const cru=letras(String(texto)),t=norm(String(texto));if(!t)return;estado.ultimo={id,texto:String(texto).slice(0,30)};const{c,rep}=achar(t);
 if(!c){if(rep)estado.msg=rep.n+" já foi dito.";else if(config.modo==="morte"){estado.vidas[id]--;estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\". "+estado.nomes[id]+" perdeu uma vida.";proximo()}else estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\"."}
 else{const usado=c.k.includes(t)?cru:letras(c.k.find(k=>quase(t,k))||c.n);
