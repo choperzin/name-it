@@ -55,7 +55,7 @@ async function apagarConta(){if(!usuario||!perfil)return;
 if(prompt("Isso apaga seu perfil, sua foto, seu histórico e libera seu apelido. Não tem volta.\nDigite APAGAR para confirmar:")!=="APAGAR")return;
 try{const uid=usuario.uid,chave=chaveApelido(perfil.apelido||"");
 await usuario.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
-if(sala&&eu)await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove();
+if(sala&&eu)if(!estado||estado.fase!=="fim")await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove();
 esquecerSala();
 if(chave)await db.ref("apelidos/"+chave).transaction(atual=>atual===uid?null:atual);
 await db.ref("usuarios/"+uid).remove();
@@ -74,17 +74,27 @@ function esquecerSala(){try{localStorage.removeItem("ultima-sala")}catch(e){}}
 function mostrarUltimaSala(){try{const u=JSON.parse(localStorage.getItem("ultima-sala")||"null");
 if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Voltar para a sala "+u.codigo;$("reentrarSala").onclick=()=>{$("codigo").value=u.codigo;entrar(false)}}}catch(e){}}
 // fim da partida: cada um escolhe voltar para a sala ou sair; quando todos decidem, a sala reabre
-let voltando=false;
+let voltando=false,voltaAgendada=false;
+async function reabrirSala(ids,voltas){const ficam=ids.filter(id=>voltas[id]===true);
+await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
+for(const id of ids){if(ficam.includes(id))await sala.child("jogadores/"+id+"/pronto").set(false);else await sala.child("jogadores/"+id).remove()}
+estado={fase:"lobby",config,host:ficam.includes(eu)?eu:ficam[0]};await salvaEstado()}
+// cada jogador manda a decisão na hora: voltar=true, sair=false; todos decidiram -> 3s e reabre; 30s sem decidir -> reabre só com quem quis voltar
 async function verificarVoltas(){if(voltando||!sala||!estado||estado.fase!=="fim")return;voltando=true;
 try{const [snapJog,snapVoltas]=await Promise.all([sala.child("jogadores").get(),sala.child("voltas").get()]);
 const atuais=snapJog.val()||{},voltas=snapVoltas.val()||{},ids=Object.keys(atuais);
 if(!ids.includes(eu))return;
-// se o host saiu sem decidir, quem ficou assume e destrava a volta
 if(!host&&!atuais[estado.host]){const r=await sala.child("estado/host").transaction(a=>a===estado.host?eu:a);if(r.committed)host=true}
 if(!host)return;
-if(ids.length&&ids.every(id=>voltas[id])){await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
-ids.forEach(id=>sala.child("jogadores/"+id+"/pronto").set(false));estado={fase:"lobby",config,host:eu};await salvaEstado()}}catch(e){}finally{voltando=false}}
-setInterval(()=>{if(estado&&estado.fase==="fim")verificarVoltas()},2000);
+if(!estado.fimPrazo){estado.fimPrazo=agora()+30000;await salvaEstado();return}
+const todosDecidiram=ids.length&&ids.every(id=>id in voltas),prazoPassou=agora()>=estado.fimPrazo;
+if(prazoPassou){voltaAgendada=false;await reabrirSala(ids,voltas)}
+else if(todosDecidiram&&!voltaAgendada){voltaAgendada=true;setTimeout(async()=>{voltaAgendada=false;
+if(estado&&estado.fase==="fim"){const [j,v]=await Promise.all([sala.child("jogadores").get(),sala.child("voltas").get()]);
+await reabrirSala(Object.keys(j.val()||{}),v.val()||{})}},3000)}}catch(e){}finally{voltando=false}}
+setInterval(()=>{if(estado&&estado.fase==="fim"){verificarVoltas();
+const falta=estado.fimPrazo?Math.max(0,Math.ceil((estado.fimPrazo-agora())/1000)):30;
+const aviso=$("fimAviso");if(aviso&&!aviso.dataset.decidiu)aviso.textContent="Volte para a sala ou saia — a sala reabre em "+falta+"s."}},1000);
 let entrando=false;
 async function entrar(criar){if(entrando)return;entrando=true;$("criar").disabled=$("entrar").disabled=true;try{await entrarSala(criar)}finally{entrando=false;$("criar").disabled=$("entrar").disabled=false}}
 async function entrarSala(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
@@ -158,13 +168,13 @@ document.querySelectorAll("#mesa li[data-id]").forEach(li=>{const antes=antesPos
 if(!dx&&!dy&&Math.abs(escala-1)<.01)return;li.style.transition="none";li.style.transform=`translate(${dx}px,${dy}px) scale(${escala})`;
 requestAnimationFrame(()=>{li.style.transition="transform .45s ease";li.style.transform=""})});
 const minha=estado.fase==="jogo"&&estado.vez===eu;$("palpite").disabled=!minha;if(minha)$("palpite").focus({preventScroll:true});
-$("fimOnline").hidden=estado.fase!=="fim";if(estado.fase==="jogo"){$("voltarSala").disabled=false;$("fimAviso").textContent=""}
+$("fimOnline").hidden=estado.fase!=="fim";if(estado.fase==="jogo"){$("voltarSala").disabled=false;$("fimAviso").textContent="";delete $("fimAviso").dataset.decidiu}
 if(estado.fase==="fim"){const ordemRanking=[...estado.ordem].sort((a,b)=>((estado.vidas[b]>0)-(estado.vidas[a]>0))||((estado.pontos||{})[b]||0)-((estado.pontos||{})[a]||0)||estado.vidas[b]-estado.vidas[a]);
 $("ranking").replaceChildren(...ordemRanking.map((id,i)=>{const li=document.createElement("li");li.textContent=(i+1)+"º "+estado.nomes[id]+(id===eu?" (você)":"")+" — "+((estado.pontos||{})[id]||0)+" acertos · "+Math.max(estado.vidas[id],0)+" vidas"+(id===estado.vencedor?" · venceu":"");return li}))}
 $("pede").textContent=estado.fase==="fim"?"Fim de jogo!":config.modo==="morte"?"":estado.letra?"comece com: "+estado.letra.toUpperCase():"Qualquer nome";$("onmsg").textContent=String(estado.msg||"").slice(0,120)}
 const salvaEstado=()=>sala.child("estado").set(estado);
 function proximo(){digitando="";if(sala)sala.child("digitando").remove();const o=estado.ordem,vivos=o.filter(id=>estado.vidas[id]>0);
-if(vivos.length<2){estado.fase="fim";estado.vez="";estado.vencedor=vivos[0]||"";estado.msg=(estado.nomes[vivos[0]]||"Ninguém")+" venceu!";return}
+if(vivos.length<2){estado.fase="fim";estado.vez="";estado.vencedor=vivos[0]||"";estado.msg=(estado.nomes[vivos[0]]||"Ninguém")+" venceu!";estado.fimPrazo=agora()+30000;return}
 let i=o.indexOf(estado.vez);do{i=(i+1)%o.length}while(!estado.vidas[o[i]]);estado.vez=o[i];estado.prazo=agora()+turnoMs();if(config.modo==="iniciais")sortearLetra();if(config.modo==="morte")estado.letra=""}
 // sorteia entre letras que ainda têm pelo menos 3 personagens, sem repetir a anterior se der
 function sortearLetra(){const n={};(lista||[]).forEach(c=>{if(!feitos.has(c))new Set(c.k.map(k=>k[0])).forEach(l=>{if(l>="a"&&l<="z")n[l]=(n[l]||0)+1})});let op=Object.keys(n).filter(l=>n[l]>=3&&l!==estado.letra);if(!op.length)op=Object.keys(n).filter(l=>l!==estado.letra);if(!op.length)op=Object.keys(n);estado.letra=op[Math.floor(Math.random()*op.length)]||""}
@@ -184,7 +194,7 @@ sala.child("jogadores/"+eu).onDisconnect().cancel();
 if(!outros.length)await sala.remove();
 else{if(host&&estado&&estado.fase==="jogo"&&estado.vidas[eu]){const vez=estado.vez===eu;estado.vidas[eu]=0;estado.msg=estado.nomes[eu]+" saiu da partida.";if(vez||estado.ordem.filter(i=>estado.vidas[i]>0).length<2)proximo();await salvaEstado()}
 if(host)await sala.child("estado/host").set(outros[0]);
-await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove()}}}catch(e){}
+if(!estado||estado.fase!=="fim")await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove()}}}catch(e){}
 location.href=location.pathname}
 // cor da barra por quartos do tempo: verde, depois amarelo, laranja e vermelho, mudando aos poucos
 function corBarra(p){const paradas=[[100,[126,217,87]],[75,[126,217,87]],[50,[255,217,59]],[25,[255,138,42]],[0,[255,46,46]]];
@@ -205,8 +215,8 @@ $("criar").onclick=()=>entrar(true);$("entrar").onclick=()=>entrar(false);$("ini
 $("entrarGoogle").onclick=entrarGoogle;$("sairConta").onclick=()=>firebase.auth().signOut();
 $("salvarPerfil").onclick=salvarNomePerfil;$("trocarFoto").onclick=()=>$("fotoArquivo").click();$("apagarConta").onclick=apagarConta;
 $("fotoArquivo").onchange=e=>trocarFotoPerfil(e.target.files[0]);
-$("voltarSala").onclick=async()=>{if(!sala)return;$("voltarSala").disabled=true;$("fimAviso").textContent="Aguardando os outros decidirem...";await sala.child("voltas/"+eu).set(true);verificarVoltas()};
-$("sairFim").onclick=sair;
+$("voltarSala").onclick=async()=>{if(!sala)return;$("voltarSala").disabled=true;$("fimAviso").dataset.decidiu="1";$("fimAviso").textContent="Você volta para a sala. Aguardando os outros decidirem...";await sala.child("voltas/"+eu).set(true);verificarVoltas()};
+$("sairFim").onclick=async()=>{if(sala&&eu)try{await sala.child("voltas/"+eu).set(false)}catch(e){}sair()};
 mostrarUltimaSala();
 ligar(); // já mostra o perfil se a pessoa entrou antes
 // sem caixa visível: tocar na tela ou começar a digitar foca o campo escondido
