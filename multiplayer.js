@@ -94,7 +94,7 @@ if(host)ativarJuiz();
 $("cod").textContent=cod;$("iniciar").hidden=!host;if(host)$("salaCards").append($("cardUniversos"),$("cardImportar"))}catch(e){aviso("Não consegui conectar. Confira o Firebase e as regras.")}}
 // as peças mostram, letra por letra, o que o jogador da vez está digitando (menos no Clássico)
 function desenharPecas(){const caixa=$("pecas");if(!caixa)return;const texto=config.modo==="classico"?"":digitando.toUpperCase();
-const letras=texto?[...texto]:[];
+const letras=texto?[...texto]:[];caixa.classList.toggle("muitas",texto.length>15);
 caixa.replaceChildren(...letras.map((l,i)=>{const s=document.createElement("span");s.className="peca"+(i===letras.length-1&&texto?" atual":"")+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}))}
 function desenhar(){if(!estado)return;const ids=estado.fase==="lobby"?Object.keys(jogadores):estado.ordem;
 if(estado.fase==="lobby"){$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=(jogadores[id].nome||jogadores[id])+(id===eu?" (você)":"");return li}));
