@@ -131,3 +131,13 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #mesa li.vez .avatar{width:min(26vw,15dvh);height:min(26vw,15dvh)}
 #pecas{gap:1.4vw}
 }
+@media(max-width:640px){
+#pede{min-height:0;margin:2px 0 0;font-size:20px}
+#onmsg{min-height:0;margin-top:0}
+#mesa .ultimo{top:-9vw}
+#partida{padding-bottom:10px}
+#mesa .coracoes{position:static;width:96vw;transform:translateX(-31.5vw);margin-top:4px}
+#mesa li.vez .avatar{width:min(23vw,13dvh);height:min(23vw,13dvh)}
+#mesa .avatar{width:min(17vw,10dvh);height:min(17vw,10dvh)}
+#pecas.muitas .peca{height:min(11.5vw,7dvh)}
+}
