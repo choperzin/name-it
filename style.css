@@ -148,3 +148,13 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #fimOnline{max-width:420px;margin:14px auto}
 #ranking{text-align:left;margin:8px auto}
 #ranking li{justify-content:space-between}
+/* botões aproveitando melhor a tela */
+#menu{padding-top:8vh}
+#menu h1{font-size:64px;line-height:1.1;margin-bottom:28px}
+#menu button{width:min(420px,100%);padding:16px 18px;font-size:22px;margin:8px auto;border-radius:14px}
+#online,#sala{max-width:640px;margin:auto}
+#online button,#config button{min-height:48px}
+.acoes{display:flex;gap:10px}
+.acoes button{flex:1;min-height:52px;font-size:20px}
+#pronto{font-size:20px;padding:12px 22px}
+@media(max-width:640px){main{padding:16px}#menu h1{font-size:52px}}

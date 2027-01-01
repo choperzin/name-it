@@ -75,7 +75,7 @@ if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Vo
 async function verificarVoltas(){if(!host||!sala||!estado||estado.fase!=="fim")return;
 const voltas=(await sala.child("voltas").get()).val()||{},ids=Object.keys(jogadores);
 if(ids.length&&ids.every(id=>voltas[id])){await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
-estado={fase:"lobby",config,host:eu};await salvaEstado()}}
+Object.keys(jogadores).forEach(id=>sala.child("jogadores/"+id+"/pronto").set(false));estado={fase:"lobby",config,host:eu};await salvaEstado()}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{
@@ -108,8 +108,11 @@ function desenharPecas(){const caixa=$("pecas");if(!caixa)return;const texto=con
 const letras=texto?[...texto]:[];caixa.classList.toggle("muitas",texto.length>15);
 caixa.replaceChildren(...letras.map((l,i)=>{const s=document.createElement("span");s.className="peca"+(i===letras.length-1&&texto?" atual":"")+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}))}
 function desenhar(){if(!estado)return;const ids=estado.fase==="lobby"?Object.keys(jogadores):estado.ordem;
-if(estado.fase==="lobby"){$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=(jogadores[id].nome||jogadores[id])+(id===eu?" (você)":"");return li}));
-$("iniciar").disabled=ids.length<2||(host&&!ativas().length);$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(config.universos.length?config.universos:["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
+if(estado.fase==="lobby"){const convidados=ids.filter(id=>id!==estado.host),prontos=convidados.filter(id=>jogadores[id]&&jogadores[id].pronto).length;
+$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=(jogadores[id].nome||jogadores[id])+(id===eu?" (você)":"")+(id===estado.host?" · host":jogadores[id].pronto?" · ✓ pronto":" · aguardando");return li}));
+$("pronto").hidden=host;$("pronto").textContent=jogadores[eu]&&jogadores[eu].pronto?"Cancelar pronto":"Estou pronto";
+$("iniciar").disabled=ids.length<2||(host&&!ativas().length)||prontos<convidados.length;
+$("iniciar").textContent=convidados.length&&prontos<convidados.length?"Aguardando prontos ("+prontos+"/"+convidados.length+")":"Começar";$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(config.universos.length?config.universos:["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
 desenharPecas();
 const atual=estado.vez||ids.find(id=>estado.vidas[id]>0);
 // o jogador da vez fica no centro: anterior à esquerda, próximos à direita
@@ -179,6 +182,7 @@ else{$("ontempo").textContent="";$("barraTempo").style.width="0%";ultimoTick=99}
 $("onmodo").onchange=()=>{if(!host)return;config.modo=$("onmodo").value;cfg.onmodo=config.modo;salvar();$("onregra").textContent=regrasOnline[config.modo]||"";if(sala)sala.child("estado/config").set(config)};
 // o script.js avisa quando os universos marcados mudam ou um anime termina de importar
 window.sincronizarSala=()=>{if(!host||!sala||!estado||estado.fase!=="lobby")return;config.universos=ativas().map(o=>o.titulo);sala.child("estado/config").set(config);desenhar()};
+$("pronto").onclick=()=>{if(sala)sala.child("jogadores/"+eu+"/pronto").set(!(jogadores[eu]&&jogadores[eu].pronto))};
 $("criar").onclick=()=>entrar(true);$("entrar").onclick=()=>entrar(false);$("iniciar").onclick=iniciar;
 $("entrarGoogle").onclick=entrarGoogle;$("sairConta").onclick=()=>firebase.auth().signOut();
 $("salvarPerfil").onclick=salvarNomePerfil;$("trocarFoto").onclick=()=>$("fotoArquivo").click();$("apagarConta").onclick=apagarConta;
