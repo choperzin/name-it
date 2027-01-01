@@ -108,7 +108,7 @@ perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$
 else if(!usuario){const dono=(await db.ref("apelidos/"+chaveApelido(nome)).get()).val();
 if(dono)return aviso("Esse apelido pertence a um perfil. Entre com o Google ou escolha outro.")}
 sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
-if(!criar&&atual&&!Object.keys(atual.jogadores||{}).length){await sala.remove();return aviso("Essa sala já foi fechada.")}
+if(!criar&&atual&&!Object.keys(atual.jogadores||{}).length){await sala.remove();esquecerSala();return aviso("Sala não encontrada.")}
 if(!criar&&(!atual||atual.estado.fase!=="lobby"))return aviso("Sala não encontrada ou já começou.");
 if(!criar&&Object.keys(atual.jogadores||{}).length>=8)return aviso("Sala cheia.");
 if(!criar&&Object.values(atual.jogadores||{}).some(j=>chaveApelido(j.nome||j)===chaveApelido(nome)))return aviso("Já tem alguém com esse apelido na sala.");
