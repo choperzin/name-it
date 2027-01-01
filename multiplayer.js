@@ -20,13 +20,22 @@ firebase.initializeApp(firebaseConfig);db=firebase.database();db.ref(".info/serv
 if(firebase.auth)firebase.auth().onAuthStateChanged(mudouUsuario);return true}
 // perfil de verdade com login do Google: apelido, foto e histórico guardados em usuarios/<uid>
 async function mudouUsuario(user){usuario=user;
-if(!user){perfil=null;$("perfilFoto").hidden=true;$("perfilNome").textContent="Jogando como convidado";$("perfilStats").textContent="Entre com o Google para guardar apelido, foto e vitórias.";$("entrarGoogle").hidden=false;$("sairConta").hidden=true;return}
+if(!user){perfil=null;$("perfilFoto").hidden=true;$("perfilNome").textContent="Jogando como convidado";$("perfilStats").textContent="Entre com o Google para guardar apelido, foto e vitórias.";$("entrarGoogle").hidden=false;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=true;return}
 try{const ref=db.ref("usuarios/"+user.uid);perfil=(await ref.get()).val();
 if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil)}
 if(perfil.apelido)$("apelido").value=perfil.apelido;
 $("perfilFoto").src=perfil.foto||user.photoURL||"";$("perfilFoto").hidden=!$("perfilFoto").src;
 $("perfilNome").textContent=perfil.apelido;$("perfilStats").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
-$("entrarGoogle").hidden=true;$("sairConta").hidden=false}catch(e){aviso("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
+$("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=false}catch(e){aviso("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
+// nome e foto do perfil são escolhidos pelo jogador, não vêm do Gmail
+async function salvarNomePerfil(){if(!usuario||!perfil)return;const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");
+perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome;aviso("Nome salvo no perfil.")}
+function trocarFotoPerfil(arquivo){if(!usuario||!perfil||!arquivo)return;const img=new Image();
+img.onload=async()=>{const lado=Math.min(img.width,img.height),canvas=document.createElement("canvas");canvas.width=canvas.height=192;
+canvas.getContext("2d").drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,192,192);
+const foto=canvas.toDataURL("image/jpeg",.75);perfil.foto=foto;await db.ref("usuarios/"+usuario.uid+"/foto").set(foto);
+$("perfilFoto").src=foto;$("perfilFoto").hidden=false;aviso("Foto salva no perfil.");URL.revokeObjectURL(img.src)};
+img.src=URL.createObjectURL(arquivo)}
 async function entrarGoogle(){if(!ligar()||!firebase.auth)return aviso("Login indisponível agora.");
 try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
 catch(e){if(e.code==="auth/operation-not-allowed")aviso("O login com Google ainda não foi ligado no painel do Firebase.");
@@ -128,6 +137,8 @@ $("onmodo").onchange=()=>{if(!host)return;config.modo=$("onmodo").value;cfg.onmo
 window.sincronizarSala=()=>{if(!host||!sala||!estado||estado.fase!=="lobby")return;config.universos=ativas().map(o=>o.titulo);sala.child("estado/config").set(config);desenhar()};
 $("criar").onclick=()=>entrar(true);$("entrar").onclick=()=>entrar(false);$("iniciar").onclick=iniciar;
 $("entrarGoogle").onclick=entrarGoogle;$("sairConta").onclick=()=>firebase.auth().signOut();
+$("salvarPerfil").onclick=salvarNomePerfil;$("trocarFoto").onclick=()=>$("fotoArquivo").click();
+$("fotoArquivo").onchange=e=>trocarFotoPerfil(e.target.files[0]);
 ligar(); // já mostra o perfil se a pessoa entrou antes
 // sem caixa visível: tocar na tela ou começar a digitar foca o campo escondido
 $("partida").onclick=()=>{ligarAudio();if(estado&&estado.fase==="jogo"&&estado.vez===eu)$("palpite").focus({preventScroll:true})};
