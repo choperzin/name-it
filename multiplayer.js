@@ -121,6 +121,7 @@ if(id===atual){const coracoes=document.createElement("div");coracoes.className="
 coracoes.replaceChildren(...Array.from({length:config.vidas},(_,i)=>{const s=document.createElement("span");s.className=i<estado.vidas[id]?"cheio":"apagado";s.textContent="❤";return s}));
 li.append(coracoes)}
 else if(!estado.vidas[id]){const fora=document.createElement("small");fora.textContent="fora";li.append(fora)}
+else{const reserva=document.createElement("div");reserva.className="coracoes reserva";reserva.textContent="❤";li.append(reserva)}
 return li}));
 document.querySelectorAll("#mesa li[data-id]").forEach(li=>{const antes=antesPos[li.dataset.id];if(!antes)return;const agoraPos=li.getBoundingClientRect();const dx=antes.left-agoraPos.left,dy=antes.top-agoraPos.top,escala=agoraPos.width?antes.width/agoraPos.width:1;
 if(!dx&&!dy&&Math.abs(escala-1)<.01)return;li.style.transition="none";li.style.transform=`translate(${dx}px,${dy}px) scale(${escala})`;
