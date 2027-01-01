@@ -76,6 +76,7 @@ if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Vo
 // fim da partida: cada um escolhe voltar para a sala ou sair; quando todos decidem, a sala reabre
 let voltando=false,voltaAgendada=false;
 async function reabrirSala(ids,voltas){const ficam=ids.filter(id=>voltas[id]===true);
+if(!ficam.length){await sala.remove();return}
 sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
 for(const id of ids){if(ficam.includes(id))await sala.child("jogadores/"+id+"/pronto").set(false);else await sala.child("jogadores/"+id).remove()}
 // grava direto no banco sem mexer no estado local: quem troca a tela é o listener, comparando fim -> lobby
@@ -107,16 +108,17 @@ perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$
 else if(!usuario){const dono=(await db.ref("apelidos/"+chaveApelido(nome)).get()).val();
 if(dono)return aviso("Esse apelido pertence a um perfil. Entre com o Google ou escolha outro.")}
 sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
+if(!criar&&atual&&!Object.keys(atual.jogadores||{}).length){await sala.remove();return aviso("Essa sala já foi fechada.")}
 if(!criar&&(!atual||atual.estado.fase!=="lobby"))return aviso("Sala não encontrada ou já começou.");
 if(!criar&&Object.keys(atual.jogadores||{}).length>=8)return aviso("Sala cheia.");
 if(!criar&&Object.values(atual.jogadores||{}).some(j=>chaveApelido(j.nome||j)===chaveApelido(nome)))return aviso("Já tem alguém com esse apelido na sala.");
 host=criar;let p=sala.child("jogadores").push();eu=p.key;
 if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};
-let tentativas=0;while(true){const r=await sala.transaction(atual=>atual===null?{estado:{fase:"lobby",config,host:eu}}:undefined);
+let tentativas=0;while(true){const r=await sala.transaction(atual=>(atual===null||!Object.keys(atual.jogadores||{}).length)?{estado:{fase:"lobby",config,host:eu}}:undefined);
 if(r.committed)break;if(++tentativas>10)return aviso("Não consegui criar a sala. Tente de novo.");
 cod=novoCod();sala=db.ref("salas/"+cod);p=sala.child("jogadores").push();eu=p.key}}
 await p.set({nome,foto:fotoSegura(perfil&&perfil.foto),logado:!!usuario,pronto:false});p.onDisconnect().remove();
-sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();verificarVoltas();desenhar()});
+sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};if(!Object.keys(jogadores).length&&estado){sala.remove();return}verificarHost();verificarVoltas();desenhar()});
 sala.child("fotos").on("value",s=>{fotosSala=s.val()||{};desenhar()});
 sala.child("digitando").on("value",s=>{const d=s.val();digitando=d&&estado&&d.id===estado.vez?String(d.texto||"").slice(0,30):"";desenharPecas()});
 sala.child("estado").on("value",s=>{if(!s.exists()){alert("A sala foi fechada.");return sair()}const antes=estado;estado=s.val();if(estado.config)config={tempo:15,vidas:3,modo:"corrente",universos:[],...estado.config};
