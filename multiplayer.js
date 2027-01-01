@@ -76,9 +76,11 @@ if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Vo
 // fim da partida: cada um escolhe voltar para a sala ou sair; quando todos decidem, a sala reabre
 let voltando=false,voltaAgendada=false;
 async function reabrirSala(ids,voltas){const ficam=ids.filter(id=>voltas[id]===true);
-await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
+sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
 for(const id of ids){if(ficam.includes(id))await sala.child("jogadores/"+id+"/pronto").set(false);else await sala.child("jogadores/"+id).remove()}
-estado={fase:"lobby",config,host:ficam.includes(eu)?eu:ficam[0]};await salvaEstado()}
+// grava direto no banco sem mexer no estado local: quem troca a tela é o listener, comparando fim -> lobby
+await sala.child("estado").set({fase:"lobby",config,host:ficam.includes(eu)?eu:ficam[0]});
+await sala.child("voltas").remove()}
 // cada jogador manda a decisão na hora: voltar=true, sair=false; todos decidiram -> 3s e reabre; 30s sem decidir -> reabre só com quem quis voltar
 async function verificarVoltas(){if(voltando||!sala||!estado||estado.fase!=="fim")return;voltando=true;
 setTimeout(()=>voltando=false,5000);
@@ -120,7 +122,7 @@ sala.child("digitando").on("value",s=>{const d=s.val();digitando=d&&estado&&d.id
 sala.child("estado").on("value",s=>{if(!s.exists()){alert("A sala foi fechada.");return sair()}const antes=estado;estado=s.val();if(estado.config)config={tempo:15,vidas:3,modo:"corrente",universos:[],...estado.config};
 const eraHost=host;host=estado.host===eu;if(host&&!eraHost){ativarJuiz();verificarVoltas()}$("iniciar").hidden=!host;
 if(host&&estado.fase==="lobby")$("salaCards").append($("cardUniversos"),$("cardImportar"));
-if(!antes||antes.fase!==estado.fase)tela(estado.fase==="lobby"?"sala":"partida");
+const secao=estado.fase==="lobby"?"sala":"partida";if(!antes||antes.fase!==estado.fase||$(secao).hidden)tela(secao);
 if(estado.fase==="jogo")partidaContada=false;
 if(estado.fase==="fim"&&usuario&&perfil&&!partidaContada&&estado.ordem.includes(eu)){partidaContada=true;const ganhou=estado.vencedor===eu;
 db.ref("usuarios/"+usuario.uid).transaction(p=>p?{...p,partidas:(p.partidas||0)+1,vitorias:(p.vitorias||0)+(ganhou?1:0)}:p)}
