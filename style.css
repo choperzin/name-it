@@ -106,9 +106,3 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #apagarConta{background:#ff2e2e;color:#fff}
 #perfilResumo{display:flex;align-items:center;gap:12px;justify-content:center;margin:10px auto}
 #fotoResumo{width:52px;height:52px;border-radius:50%;object-fit:cover}
-@media(max-width:640px){
-#partida{justify-content:flex-start;padding-top:6px}
-#topoPartida{flex:none;order:-1}
-#mesa{position:relative}
-#mesa .ultimo{position:absolute;left:0;bottom:calc(100% + 6px);min-height:0}
-}
