@@ -73,3 +73,28 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #fp{position:absolute;left:50%;bottom:8px;width:200px;margin:0;transform:translateX(-50%)}
 #palpite{opacity:0;height:1px;padding:0;border:0}
 #mesa li.espacador{width:92px;visibility:hidden}
+/* celular em pé, como no desenho: 5 peças por fileira, jogadores embaixo, corações na borda inferior.
+   Quando o teclado abre, a tela encolhe e as peças/avatares encolhem junto (medidas em dvh) */
+@media(max-width:640px){
+#partida{display:flex;flex-direction:column;padding:10px 10px 56px;overflow:hidden}
+#topoPartida{grid-template-columns:auto 1fr auto;gap:10px}
+.sairPartida{font-size:22px;padding:6px 20px}
+#barraFundo{height:30px}
+#ontempo{font-size:28px}
+#pede{font-size:22px;margin:8px 0 0;min-height:28px}
+#onmsg{min-height:22px;font-size:15px}
+#pecas{gap:1.8vw;margin:10px auto 0;min-height:0;align-content:flex-start}
+.peca{width:min(16.8vw,9.6dvh);height:min(21vw,12dvh);font-size:min(11vw,7dvh);border-radius:18px}
+.peca.espaco{width:8vw}
+#mesa{margin-top:auto;gap:3vw;flex-wrap:nowrap;width:100%}
+#mesa li{flex:1;min-width:0}
+#mesa li.espacador{width:auto}
+#mesa .ultimo{justify-content:flex-start;min-height:11vw;order:0}
+#mesa .mini{width:8.5vw;height:10vw;border-radius:40%;font-size:5vw}
+#mesa .mini.espaco{width:4vw}
+#mesa li>span{order:1;font-size:15px}
+#mesa .avatar{order:2;width:min(24vw,14dvh);height:min(24vw,14dvh)}
+#mesa li.vez .avatar{width:min(38vw,22dvh);height:min(38vw,22dvh)}
+#mesa li>small{order:3}
+#mesa .coracoes{position:absolute;left:6px;right:6px;bottom:4px;display:flex;justify-content:center;gap:1.5vw;font-size:8.5vw;line-height:1}
+}
