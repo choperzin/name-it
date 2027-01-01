@@ -3,7 +3,7 @@
 let config={tempo:15,vidas:3,modo:"corrente",universos:[]};
 const regrasOnline={corrente:"Cada nome começa com a última letra do anterior.",morte:"Vale qualquer nome. Errou ou demorou, perde uma vida.",iniciais:"Na sua vez, o nome precisa começar com a letra sorteada."};
 const turnoMs=()=>config.tempo*1000;
-let db,sala,eu,host=false,jogadores={},estado=null,ajuste=0,digitando="",digitandoTimer,juizAtivo=false;
+let db,sala,eu,host=false,jogadores={},estado=null,ajuste=0,digitando="",digitandoTimer,juizAtivo=false,usuario=null,perfil=null,partidaContada=false;
 const agora=()=>Date.now()+ajuste;
 const aviso=t=>$("onaviso").textContent=t;
 function ligarAudio(){try{audio=audio||new AudioContext;audio.resume()}catch(e){}}
@@ -16,7 +16,22 @@ sala.child("jogadores").on("child_removed",s=>saiu(s.key));setInterval(relogioHo
 function verificarHost(){if(!sala||!estado||host||!estado.host||jogadores[estado.host]||!jogadores[eu])return;
 sala.child("estado/host").transaction(atual=>atual===estado.host?eu:atual)}
 function ligar(){if(db)return true;if(!window.firebase||!firebaseConfig.databaseURL){aviso("Falta preencher o firebase-config.js.");return false}
-firebase.initializeApp(firebaseConfig);db=firebase.database();db.ref(".info/serverTimeOffset").on("value",s=>ajuste=s.val()||0);return true}
+firebase.initializeApp(firebaseConfig);db=firebase.database();db.ref(".info/serverTimeOffset").on("value",s=>ajuste=s.val()||0);
+if(firebase.auth)firebase.auth().onAuthStateChanged(mudouUsuario);return true}
+// perfil de verdade com login do Google: apelido, foto e histórico guardados em usuarios/<uid>
+async function mudouUsuario(user){usuario=user;
+if(!user){perfil=null;$("perfilFoto").hidden=true;$("perfilNome").textContent="Jogando como convidado";$("perfilStats").textContent="Entre com o Google para guardar apelido, foto e vitórias.";$("entrarGoogle").hidden=false;$("sairConta").hidden=true;return}
+try{const ref=db.ref("usuarios/"+user.uid);perfil=(await ref.get()).val();
+if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil)}
+if(perfil.apelido)$("apelido").value=perfil.apelido;
+$("perfilFoto").src=perfil.foto||user.photoURL||"";$("perfilFoto").hidden=!$("perfilFoto").src;
+$("perfilNome").textContent=perfil.apelido;$("perfilStats").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
+$("entrarGoogle").hidden=true;$("sairConta").hidden=false}catch(e){aviso("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
+async function entrarGoogle(){if(!ligar()||!firebase.auth)return aviso("Login indisponível agora.");
+try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+catch(e){if(e.code==="auth/operation-not-allowed")aviso("O login com Google ainda não foi ligado no painel do Firebase.");
+else if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request")firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+else if(e.code!=="auth/popup-closed-by-user")aviso("Não consegui entrar com o Google. Tente de novo.")}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
@@ -24,13 +39,18 @@ if(!criar&&(!atual||atual.estado.fase!=="lobby"))return aviso("Sala não encontr
 if(!criar&&Object.keys(atual.jogadores||{}).length>=8)return aviso("Sala cheia.");
 host=criar;const p=sala.child("jogadores").push();eu=p.key;
 if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};await sala.set({estado:{fase:"lobby",config,host:eu}})}
-await p.set(nome);p.onDisconnect().remove();
+if(usuario&&perfil&&perfil.apelido!==nome){perfil.apelido=nome;db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome}
+await p.set({nome,foto:(perfil&&perfil.foto)||(usuario&&usuario.photoURL)||"",uid:usuario?usuario.uid:""});p.onDisconnect().remove();
 sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();desenhar()});
 sala.child("digitando").on("value",s=>{digitando=(s.val()&&s.val().texto)||"";desenharPecas()});
 sala.child("estado").on("value",s=>{if(!s.exists()){alert("A sala foi fechada.");return sair()}const antes=estado;estado=s.val();if(estado.config)config={tempo:15,vidas:3,modo:"corrente",universos:[],...estado.config};
 const eraHost=host;host=estado.host===eu;if(host&&!eraHost)ativarJuiz();$("iniciar").hidden=!host;
 if(host&&estado.fase==="lobby")$("salaCards").append($("cardUniversos"),$("cardImportar"));
-if(!antes||antes.fase!==estado.fase)tela(estado.fase==="lobby"?"sala":"partida");verificarHost();desenhar()});
+if(!antes||antes.fase!==estado.fase)tela(estado.fase==="lobby"?"sala":"partida");
+if(estado.fase==="jogo")partidaContada=false;
+if(estado.fase==="fim"&&usuario&&perfil&&!partidaContada&&estado.ordem.includes(eu)){partidaContada=true;const ganhou=estado.vencedor===eu;
+db.ref("usuarios/"+usuario.uid).transaction(p=>p?{...p,partidas:(p.partidas||0)+1,vitorias:(p.vitorias||0)+(ganhou?1:0)}:p)}
+verificarHost();desenhar()});
 if(host)ativarJuiz();
 $("cod").textContent=cod;$("iniciar").hidden=!host;if(host)$("salaCards").append($("cardUniversos"),$("cardImportar"))}catch(e){aviso("Não consegui conectar. Confira o Firebase e as regras.")}}
 // as peças mostram, letra por letra, o que o jogador da vez está digitando (menos no Clássico)
@@ -38,7 +58,7 @@ function desenharPecas(){const caixa=$("pecas");if(!caixa)return;const texto=con
 const letras=texto?[...texto]:[];
 caixa.replaceChildren(...letras.map((l,i)=>{const s=document.createElement("span");s.className="peca"+(i===letras.length-1&&texto?" atual":"")+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}))}
 function desenhar(){if(!estado)return;const ids=estado.fase==="lobby"?Object.keys(jogadores):estado.ordem;
-if(estado.fase==="lobby"){$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=jogadores[id]+(id===eu?" (você)":"");return li}));
+if(estado.fase==="lobby"){$("lobby").replaceChildren(...ids.map(id=>{const li=document.createElement("li");li.textContent=(jogadores[id].nome||jogadores[id])+(id===eu?" (você)":"");return li}));
 $("iniciar").disabled=ids.length<2||(host&&!ativas().length);$("onmodo").value=config.modo;$("onregra").textContent=regrasOnline[config.modo]||"";$("cfgtempo").value=config.tempo;$("cfgvidas").value=config.vidas;$("onmodo").disabled=$("cfgtempo").disabled=$("cfgvidas").disabled=!host;$("cfgdono").hidden=host;$("cardResumoUniversos").hidden=host;$("onuniversos").replaceChildren(...(config.universos.length?config.universos:["Nenhum universo escolhido ainda"]).map(t=>{const li=document.createElement("li");li.textContent=t;return li}));return}
 desenharPecas();
 const atual=estado.vez||ids.find(id=>estado.vidas[id]>0);
@@ -54,6 +74,7 @@ const li=document.createElement("li");li.dataset.id=id;li.className=(atual===id?
 const ultimo=document.createElement("div");ultimo.className="ultimo";
 if(estado.ultimo&&estado.ultimo.id===id&&config.modo!=="classico")ultimo.replaceChildren(...[...estado.ultimo.texto.toUpperCase()].map(l=>{const s=document.createElement("span");s.className="mini"+(l===" "?" espaco":"");s.textContent=l===" "?"":l;return s}));
 const avatar=document.createElement("div");avatar.className="avatar";
+if(estado.fotos&&estado.fotos[id]){avatar.classList.add("comFoto");const img=document.createElement("img");img.src=estado.fotos[id];img.alt="";avatar.append(img)}
 const nome=document.createElement("span");nome.textContent=estado.nomes[id]+(id===eu?" (você)":"");
 li.append(ultimo,avatar,nome);
 if(id===atual){const coracoes=document.createElement("div");coracoes.className="coracoes";
@@ -68,12 +89,12 @@ const minha=estado.fase==="jogo"&&estado.vez===eu;$("palpite").disabled=!minha;i
 $("pede").textContent=estado.fase==="fim"?"Fim de jogo!":config.modo==="morte"?"":estado.letra?"comece com: "+estado.letra.toUpperCase():"Qualquer nome";$("onmsg").textContent=estado.msg||""}
 const salvaEstado=()=>sala.child("estado").set(estado);
 function proximo(){digitando="";if(sala)sala.child("digitando").remove();const o=estado.ordem,vivos=o.filter(id=>estado.vidas[id]>0);
-if(vivos.length<2){estado.fase="fim";estado.vez="";estado.msg=(estado.nomes[vivos[0]]||"Ninguém")+" venceu!";return}
+if(vivos.length<2){estado.fase="fim";estado.vez="";estado.vencedor=vivos[0]||"";estado.msg=(estado.nomes[vivos[0]]||"Ninguém")+" venceu!";return}
 let i=o.indexOf(estado.vez);do{i=(i+1)%o.length}while(!estado.vidas[o[i]]);estado.vez=o[i];estado.prazo=agora()+turnoMs();if(config.modo==="iniciais")sortearLetra();if(config.modo==="morte")estado.letra=""}
 // sorteia entre letras que ainda têm pelo menos 3 personagens, sem repetir a anterior se der
 function sortearLetra(){const n={};(lista||[]).forEach(c=>{if(!feitos.has(c))new Set(c.k.map(k=>k[0])).forEach(l=>{if(l>="a"&&l<="z")n[l]=(n[l]||0)+1})});let op=Object.keys(n).filter(l=>n[l]>=3&&l!==estado.letra);if(!op.length)op=Object.keys(n).filter(l=>l!==estado.letra);if(!op.length)op=Object.keys(n);estado.letra=op[Math.floor(Math.random()*op.length)]||""}
 function iniciar(){ligarAudio();if(!preparar())return alert("Marque pelo menos um universo na sala.");
-const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:{...jogadores},vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
+const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:Object.fromEntries(ordem.map(i=>[i,jogadores[i].nome||jogadores[i]])),fotos:Object.fromEntries(ordem.map(i=>[i,jogadores[i].foto||""])),vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
 function julgar({id,texto}){if(!host||!lista||!estado||estado.fase!=="jogo"||id!==estado.vez)return;const cru=letras(String(texto)),t=norm(String(texto));if(!t)return;estado.ultimo={id,texto:String(texto).slice(0,30)};const{c,rep}=achar(t);
 if(!c){if(rep)estado.msg=rep.n+" já foi dito.";else if(config.modo==="morte"){estado.vidas[id]--;estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\". "+estado.nomes[id]+" perdeu uma vida.";proximo()}else estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\"."}
 else{const usado=c.k.includes(t)?cru:letras(c.k.find(k=>quase(t,k))||c.n);
@@ -105,6 +126,8 @@ $("onmodo").onchange=()=>{if(!host)return;config.modo=$("onmodo").value;cfg.onmo
 // o script.js avisa quando os universos marcados mudam ou um anime termina de importar
 window.sincronizarSala=()=>{if(!host||!sala||!estado||estado.fase!=="lobby")return;config.universos=ativas().map(o=>o.titulo);sala.child("estado/config").set(config);desenhar()};
 $("criar").onclick=()=>entrar(true);$("entrar").onclick=()=>entrar(false);$("iniciar").onclick=iniciar;
+$("entrarGoogle").onclick=entrarGoogle;$("sairConta").onclick=()=>firebase.auth().signOut();
+ligar(); // já mostra o perfil se a pessoa entrou antes
 // sem caixa visível: tocar na tela ou começar a digitar foca o campo escondido
 $("partida").onclick=()=>{ligarAudio();if(estado&&estado.fase==="jogo"&&estado.vez===eu)$("palpite").focus({preventScroll:true})};
 document.addEventListener("keydown",e=>{if(estado&&estado.fase==="jogo"&&estado.vez===eu&&document.activeElement!==$("palpite")&&e.key.length===1)$("palpite").focus({preventScroll:true})});
