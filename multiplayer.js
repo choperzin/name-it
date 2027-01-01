@@ -55,7 +55,7 @@ async function apagarConta(){if(!usuario||!perfil)return;
 if(prompt("Isso apaga seu perfil, sua foto, seu histórico e libera seu apelido. Não tem volta.\nDigite APAGAR para confirmar:")!=="APAGAR")return;
 try{const uid=usuario.uid,chave=chaveApelido(perfil.apelido||"");
 await usuario.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
-if(sala&&eu)await sala.child("jogadores/"+eu).remove();
+if(sala&&eu)await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove();
 esquecerSala();
 if(chave)await db.ref("apelidos/"+chave).transaction(atual=>atual===uid?null:atual);
 await db.ref("usuarios/"+uid).remove();
@@ -74,10 +74,17 @@ function esquecerSala(){try{localStorage.removeItem("ultima-sala")}catch(e){}}
 function mostrarUltimaSala(){try{const u=JSON.parse(localStorage.getItem("ultima-sala")||"null");
 if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Voltar para a sala "+u.codigo;$("reentrarSala").onclick=()=>{$("codigo").value=u.codigo;entrar(false)}}}catch(e){}}
 // fim da partida: cada um escolhe voltar para a sala ou sair; quando todos decidem, a sala reabre
-async function verificarVoltas(){if(!host||!sala||!estado||estado.fase!=="fim")return;
-const voltas=(await sala.child("voltas").get()).val()||{},ids=Object.keys(jogadores);
+let voltando=false;
+async function verificarVoltas(){if(voltando||!sala||!estado||estado.fase!=="fim")return;voltando=true;
+try{const [snapJog,snapVoltas]=await Promise.all([sala.child("jogadores").get(),sala.child("voltas").get()]);
+const atuais=snapJog.val()||{},voltas=snapVoltas.val()||{},ids=Object.keys(atuais);
+if(!ids.includes(eu))return;
+// se o host saiu sem decidir, quem ficou assume e destrava a volta
+if(!host&&!atuais[estado.host]){const r=await sala.child("estado/host").transaction(a=>a===estado.host?eu:a);if(r.committed)host=true}
+if(!host)return;
 if(ids.length&&ids.every(id=>voltas[id])){await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
-Object.keys(jogadores).forEach(id=>sala.child("jogadores/"+id+"/pronto").set(false));estado={fase:"lobby",config,host:eu};await salvaEstado()}}
+ids.forEach(id=>sala.child("jogadores/"+id+"/pronto").set(false));estado={fase:"lobby",config,host:eu};await salvaEstado()}}catch(e){}finally{voltando=false}}
+setInterval(()=>{if(estado&&estado.fase==="fim")verificarVoltas()},2000);
 let entrando=false;
 async function entrar(criar){if(entrando)return;entrando=true;$("criar").disabled=$("entrar").disabled=true;try{await entrarSala(criar)}finally{entrando=false;$("criar").disabled=$("entrar").disabled=false}}
 async function entrarSala(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
@@ -177,7 +184,7 @@ sala.child("jogadores/"+eu).onDisconnect().cancel();
 if(!outros.length)await sala.remove();
 else{if(host&&estado&&estado.fase==="jogo"&&estado.vidas[eu]){const vez=estado.vez===eu;estado.vidas[eu]=0;estado.msg=estado.nomes[eu]+" saiu da partida.";if(vez||estado.ordem.filter(i=>estado.vidas[i]>0).length<2)proximo();await salvaEstado()}
 if(host)await sala.child("estado/host").set(outros[0]);
-await sala.child("jogadores/"+eu).remove()}}}catch(e){}
+await sala.child("voltas/"+eu).remove();await sala.child("jogadores/"+eu).remove()}}}catch(e){}
 location.href=location.pathname}
 // cor da barra por quartos do tempo: verde, depois amarelo, laranja e vermelho, mudando aos poucos
 function corBarra(p){const paradas=[[100,[126,217,87]],[75,[126,217,87]],[50,[255,217,59]],[25,[255,138,42]],[0,[255,46,46]]];
