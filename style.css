@@ -106,3 +106,10 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #apagarConta{background:#ff2e2e;color:#fff}
 #perfilResumo{display:flex;align-items:center;gap:12px;justify-content:center;margin:10px auto}
 #fotoResumo{width:52px;height:52px;border-radius:50%;object-fit:cover}
+@media(max-width:640px){
+/* a margem automática da barra centralizava ela na vertical; no celular ela fica no topo */
+#topoPartida{margin:0}
+#mesa .ultimo{align-self:flex-start}
+#mesa .avatar{width:min(20vw,12dvh);height:min(20vw,12dvh)}
+#mesa li.vez .avatar{width:min(30vw,18dvh);height:min(30vw,18dvh)}
+}
