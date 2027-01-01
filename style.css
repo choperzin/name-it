@@ -141,3 +141,6 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #mesa .avatar{width:min(17vw,10dvh);height:min(17vw,10dvh)}
 #pecas.muitas .peca{height:min(11.5vw,7dvh)}
 }
+@media(max-width:640px){
+#mesa .coracoes{order:4;align-self:flex-start;justify-content:center}
+}
