@@ -30,8 +30,9 @@ $("entrarGoogle").hidden=true;$("sairConta").hidden=false}catch(e){aviso("Entrei
 async function entrarGoogle(){if(!ligar()||!firebase.auth)return aviso("Login indisponível agora.");
 try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
 catch(e){if(e.code==="auth/operation-not-allowed")aviso("O login com Google ainda não foi ligado no painel do Firebase.");
+else if(e.code==="auth/unauthorized-domain")aviso("Este endereço ainda não foi autorizado no Firebase (Authentication → Settings → Authorized domains).");
 else if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request")firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
-else if(e.code!=="auth/popup-closed-by-user")aviso("Não consegui entrar com o Google. Tente de novo.")}}
+else if(e.code!=="auth/popup-closed-by-user")aviso("Não consegui entrar com o Google ("+(e.code||e.message)+").")}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
