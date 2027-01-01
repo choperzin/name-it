@@ -122,3 +122,12 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #mesa .ultimo{position:absolute;left:0;top:-12vw;min-height:0;max-width:96vw;flex-wrap:wrap;z-index:2}
 #mesa .mini{width:7.5vw;height:9vw;font-size:4.5vw}
 }
+@media(max-width:640px){
+#partida{height:100dvh;max-height:100dvh;padding-bottom:48px}
+#pede{margin-top:6px}
+#onmsg{min-height:20px}
+#mesa{margin-bottom:2px}
+#mesa .coracoes{bottom:6px}
+#mesa li.vez .avatar{width:min(26vw,15dvh);height:min(26vw,15dvh)}
+#pecas{gap:1.4vw}
+}
