@@ -6,6 +6,7 @@ const turnoMs=()=>config.tempo*1000;
 let db,sala,eu,host=false,jogadores={},estado=null,ajuste=0,digitando="",digitandoTimer,juizAtivo=false,usuario=null,perfil=null,partidaContada=false;
 const agora=()=>Date.now()+ajuste;
 const aviso=t=>$("onaviso").textContent=t;
+const avisoPerfil=t=>$("perfilAviso").textContent=t;
 function ligarAudio(){try{audio=audio||new AudioContext;audio.resume()}catch(e){}}
 // quem vira host no meio da partida assume o papel de juiz, com o elenco e os já ditos guardados na sala
 async function ativarJuiz(){if(juizAtivo||!sala)return;juizAtivo=true;
@@ -25,11 +26,11 @@ try{const ref=db.ref("usuarios/"+user.uid);perfil=(await ref.get()).val();
 if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil);
 let tentativa=perfil.apelido;while(!(await reservarApelido(tentativa)))tentativa=(perfil.apelido.slice(0,12)+Math.floor(100+Math.random()*900)).slice(0,16);
 if(tentativa!==perfil.apelido){perfil.apelido=tentativa;await ref.child("apelido").set(tentativa)}}
-else if(!(await reservarApelido(perfil.apelido)))aviso("Seu apelido já está em uso por outra conta. Escolha outro e toque em Salvar nome.")
-if(perfil.apelido)$("apelido").value=perfil.apelido;
+else if(!(await reservarApelido(perfil.apelido)))avisoPerfil("Seu apelido já está em uso por outra conta. Escolha outro e toque em Salvar nome.")
+if(perfil.apelido)$("apelido").value=$("perfilApelido").value=perfil.apelido;
 $("perfilFoto").src=perfil.foto||user.photoURL||"";$("perfilFoto").hidden=!$("perfilFoto").src;
 $("perfilNome").textContent=perfil.apelido;$("perfilStats").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
-$("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=$("apagarConta").hidden=false}catch(e){aviso("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
+$("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=$("apagarConta").hidden=false}catch(e){avisoPerfil("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
 // nome e foto do perfil são escolhidos pelo jogador, não vêm do Gmail
 // apelido de perfil é único, como um identificador: fica reservado em apelidos/<chave>
 const chaveApelido=nome=>nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
@@ -39,14 +40,14 @@ if(!resultado.committed||resultado.snapshot.val()!==usuario.uid)return false;
 const antiga=perfil&&chaveApelido(perfil.apelido||"");
 if(antiga&&antiga!==chave)db.ref("apelidos/"+antiga).transaction(atual=>atual===usuario.uid?null:atual);
 return true}
-async function salvarNomePerfil(){if(!usuario||!perfil)return;const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");
-if(!(await reservarApelido(nome)))return aviso("Esse apelido já está em uso. Escolha outro.");
-perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome;aviso("Nome salvo no perfil.")}
+async function salvarNomePerfil(){if(!usuario||!perfil)return;const nome=$("perfilApelido").value.trim().slice(0,16);if(!nome)return avisoPerfil("Escreva um apelido.");
+if(!(await reservarApelido(nome)))return avisoPerfil("Esse apelido já está em uso. Escolha outro.");
+perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome;$("apelido").value=nome;avisoPerfil("Nome salvo no perfil.")}
 function trocarFotoPerfil(arquivo){if(!usuario||!perfil||!arquivo)return;const img=new Image();
 img.onload=async()=>{const lado=Math.min(img.width,img.height),canvas=document.createElement("canvas");canvas.width=canvas.height=192;
 canvas.getContext("2d").drawImage(img,(img.width-lado)/2,(img.height-lado)/2,lado,lado,0,0,192,192);
 const foto=canvas.toDataURL("image/jpeg",.75);perfil.foto=foto;await db.ref("usuarios/"+usuario.uid+"/foto").set(foto);
-$("perfilFoto").src=foto;$("perfilFoto").hidden=false;aviso("Foto salva no perfil.");URL.revokeObjectURL(img.src)};
+$("perfilFoto").src=foto;$("perfilFoto").hidden=false;avisoPerfil("Foto salva no perfil.");URL.revokeObjectURL(img.src)};
 img.src=URL.createObjectURL(arquivo)}
 // apagar a conta: some o perfil, libera o apelido e apaga o login (o Gmail da pessoa não é afetado)
 async function apagarConta(){if(!usuario||!perfil)return;
@@ -57,19 +58,19 @@ await db.ref("usuarios/"+uid).remove();
 try{await usuario.delete()}
 catch(e){if(e.code!=="auth/requires-recent-login")throw e;
 await usuario.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());await usuario.delete()}
-aviso("Conta apagada. Você voltou a ser convidado.")}
-catch(e){aviso("Não consegui apagar a conta ("+(e.code||e.message)+").")}}
-async function entrarGoogle(){if(!ligar()||!firebase.auth)return aviso("Login indisponível agora.");
+avisoPerfil("Conta apagada. Você voltou a ser convidado.")}
+catch(e){avisoPerfil("Não consegui apagar a conta ("+(e.code||e.message)+").")}}
+async function entrarGoogle(){if(!ligar()||!firebase.auth)return avisoPerfil("Login indisponível agora.");
 try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}
-catch(e){if(e.code==="auth/operation-not-allowed")aviso("O login com Google ainda não foi ligado no painel do Firebase.");
-else if(e.code==="auth/unauthorized-domain")aviso("Este endereço ainda não foi autorizado no Firebase (Authentication → Settings → Authorized domains).");
+catch(e){if(e.code==="auth/operation-not-allowed")avisoPerfil("O login com Google ainda não foi ligado no painel do Firebase.");
+else if(e.code==="auth/unauthorized-domain")avisoPerfil("Este endereço ainda não foi autorizado no Firebase (Authentication → Settings → Authorized domains).");
 else if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request")firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
-else if(e.code!=="auth/popup-closed-by-user")aviso("Não consegui entrar com o Google ("+(e.code||e.message)+").")}}
+else if(e.code!=="auth/popup-closed-by-user")avisoPerfil("Não consegui entrar com o Google ("+(e.code||e.message)+").")}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{
 if(usuario&&perfil&&perfil.apelido!==nome){if(!(await reservarApelido(nome)))return aviso("Esse apelido já está em uso. Escolha outro.");
-perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome}
+perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome;$("perfilApelido").value=nome}
 else if(!usuario){const dono=(await db.ref("apelidos/"+chaveApelido(nome)).get()).val();
 if(dono)return aviso("Esse apelido pertence a um perfil. Entre com o Google ou escolha outro.")}
 sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();

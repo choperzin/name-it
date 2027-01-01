@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Name It</title>
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main>
@@ -17,6 +17,19 @@
 </section>
 <section id="config" hidden>
 <h2>Configurações</h2>
+<h3>Conta</h3>
+<div id="perfil">
+<img id="perfilFoto" alt="" hidden>
+<div><strong id="perfilNome">Jogando como convidado</strong><br><small id="perfilStats">Entre com o Google para guardar apelido, foto e vitórias.</small></div>
+<input id="perfilApelido" placeholder="Seu apelido" maxlength="16">
+<button id="entrarGoogle">Entrar com Google</button>
+<button id="trocarFoto" hidden>Trocar foto</button>
+<button id="salvarPerfil" hidden>Salvar nome</button>
+<button id="sairConta" hidden>Sair da conta</button>
+<button id="apagarConta" hidden>Apagar conta</button>
+<input type="file" id="fotoArquivo" accept="image/*" hidden>
+</div>
+<div id="perfilAviso" aria-live="polite"></div>
 <button id="mudo"></button>
 <button data-ir="menu">Voltar</button>
 </section>
@@ -61,16 +74,7 @@
 </section>
 <section id="online" hidden>
 <h2>Jogar com amigos</h2>
-<div id="perfil">
-<img id="perfilFoto" alt="" hidden>
-<div><strong id="perfilNome">Jogando como convidado</strong><br><small id="perfilStats">Entre com o Google para guardar apelido, foto e vitórias.</small></div>
-<button id="entrarGoogle">Entrar com Google</button>
-<button id="trocarFoto" hidden>Trocar foto</button>
-<button id="salvarPerfil" hidden>Salvar nome</button>
-<button id="sairConta" hidden>Sair da conta</button>
-<button id="apagarConta" hidden>Apagar conta</button>
-<input type="file" id="fotoArquivo" accept="image/*" hidden>
-</div>
+<button data-ir="config">Configurar</button>
 <input id="apelido" placeholder="Seu apelido" maxlength="16">
 <button id="criar">Criar sala</button>
 <input id="codigo" placeholder="Código da sala" maxlength="5">
@@ -117,7 +121,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="script.js?v=2"></script>
-<script src="multiplayer.js?v=2"></script>
+<script src="script.js?v=3"></script>
+<script src="multiplayer.js?v=3"></script>
 </body>
 </html>
