@@ -66,6 +66,16 @@ catch(e){if(e.code==="auth/operation-not-allowed")avisoPerfil("O login com Googl
 else if(e.code==="auth/unauthorized-domain")avisoPerfil("Este endereço ainda não foi autorizado no Firebase (Authentication → Settings → Authorized domains).");
 else if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request")firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
 else if(e.code!=="auth/popup-closed-by-user")avisoPerfil("Não consegui entrar com o Google ("+(e.code||e.message)+").")}}
+// cache do aparelho: lembra a última sala para voltar a ela
+function guardarSala(cod){try{localStorage.setItem("ultima-sala",JSON.stringify({codigo:cod,quando:Date.now()}))}catch(e){}}
+function esquecerSala(){try{localStorage.removeItem("ultima-sala")}catch(e){}}
+function mostrarUltimaSala(){try{const u=JSON.parse(localStorage.getItem("ultima-sala")||"null");
+if(u&&u.codigo){$("reentrarSala").hidden=false;$("reentrarSala").textContent="Voltar para a sala "+u.codigo;$("reentrarSala").onclick=()=>{$("codigo").value=u.codigo;entrar(false)}}}catch(e){}}
+// fim da partida: cada um escolhe voltar para a sala ou sair; quando todos decidem, a sala reabre
+async function verificarVoltas(){if(!host||!sala||!estado||estado.fase!=="fim")return;
+const voltas=(await sala.child("voltas").get()).val()||{},ids=Object.keys(jogadores);
+if(ids.length&&ids.every(id=>voltas[id])){await sala.child("voltas").remove();sala.child("elenco").remove();sala.child("feitos").remove();sala.child("fotos").remove();sala.child("digitando").remove();
+estado={fase:"lobby",config,host:eu};await salvaEstado()}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
 try{
@@ -80,7 +90,7 @@ if(!criar&&Object.values(atual.jogadores||{}).some(j=>chaveApelido(j.nome||j)===
 host=criar;const p=sala.child("jogadores").push();eu=p.key;
 if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};await sala.set({estado:{fase:"lobby",config,host:eu}})}
 await p.set({nome,foto:(perfil&&perfil.foto)||(usuario&&usuario.photoURL)||"",uid:usuario?usuario.uid:""});p.onDisconnect().remove();
-sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();desenhar()});
+sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();verificarVoltas();desenhar()});
 sala.child("fotos").on("value",s=>{fotosSala=s.val()||{};desenhar()});
 sala.child("digitando").on("value",s=>{digitando=(s.val()&&s.val().texto)||"";desenharPecas()});
 sala.child("estado").on("value",s=>{if(!s.exists()){alert("A sala foi fechada.");return sair()}const antes=estado;estado=s.val();if(estado.config)config={tempo:15,vidas:3,modo:"corrente",universos:[],...estado.config};
@@ -92,7 +102,7 @@ if(estado.fase==="fim"&&usuario&&perfil&&!partidaContada&&estado.ordem.includes(
 db.ref("usuarios/"+usuario.uid).transaction(p=>p?{...p,partidas:(p.partidas||0)+1,vitorias:(p.vitorias||0)+(ganhou?1:0)}:p)}
 verificarHost();desenhar()});
 if(host)ativarJuiz();
-$("cod").textContent=cod;$("iniciar").hidden=!host;if(host)$("salaCards").append($("cardUniversos"),$("cardImportar"))}catch(e){aviso("Não consegui conectar. Confira o Firebase e as regras.")}}
+guardarSala(cod);sala.child("voltas").on("value",()=>verificarVoltas());$("cod").textContent=cod;$("iniciar").hidden=!host;if(host)$("salaCards").append($("cardUniversos"),$("cardImportar"))}catch(e){aviso("Não consegui conectar. Confira o Firebase e as regras.")}}
 // as peças mostram, letra por letra, o que o jogador da vez está digitando (menos no Clássico)
 function desenharPecas(){const caixa=$("pecas");if(!caixa)return;const texto=config.modo==="classico"?"":digitando.toUpperCase();
 const letras=texto?[...texto]:[];caixa.classList.toggle("muitas",texto.length>15);
@@ -127,6 +137,9 @@ document.querySelectorAll("#mesa li[data-id]").forEach(li=>{const antes=antesPos
 if(!dx&&!dy&&Math.abs(escala-1)<.01)return;li.style.transition="none";li.style.transform=`translate(${dx}px,${dy}px) scale(${escala})`;
 requestAnimationFrame(()=>{li.style.transition="transform .45s ease";li.style.transform=""})});
 const minha=estado.fase==="jogo"&&estado.vez===eu;$("palpite").disabled=!minha;if(minha)$("palpite").focus({preventScroll:true});
+$("fimOnline").hidden=estado.fase!=="fim";if(estado.fase==="jogo"){$("voltarSala").disabled=false;$("fimAviso").textContent=""}
+if(estado.fase==="fim"){const ordemRanking=[...estado.ordem].sort((a,b)=>((estado.vidas[b]>0)-(estado.vidas[a]>0))||((estado.pontos||{})[b]||0)-((estado.pontos||{})[a]||0)||estado.vidas[b]-estado.vidas[a]);
+$("ranking").replaceChildren(...ordemRanking.map((id,i)=>{const li=document.createElement("li");li.textContent=(i+1)+"º "+estado.nomes[id]+(id===eu?" (você)":"")+" — "+((estado.pontos||{})[id]||0)+" acertos · "+Math.max(estado.vidas[id],0)+" vidas"+(id===estado.vencedor?" · venceu":"");return li}))}
 $("pede").textContent=estado.fase==="fim"?"Fim de jogo!":config.modo==="morte"?"":estado.letra?"comece com: "+estado.letra.toUpperCase():"Qualquer nome";$("onmsg").textContent=estado.msg||""}
 const salvaEstado=()=>sala.child("estado").set(estado);
 function proximo(){digitando="";if(sala)sala.child("digitando").remove();const o=estado.ordem,vivos=o.filter(id=>estado.vidas[id]>0);
@@ -135,17 +148,17 @@ let i=o.indexOf(estado.vez);do{i=(i+1)%o.length}while(!estado.vidas[o[i]]);estad
 // sorteia entre letras que ainda têm pelo menos 3 personagens, sem repetir a anterior se der
 function sortearLetra(){const n={};(lista||[]).forEach(c=>{if(!feitos.has(c))new Set(c.k.map(k=>k[0])).forEach(l=>{if(l>="a"&&l<="z")n[l]=(n[l]||0)+1})});let op=Object.keys(n).filter(l=>n[l]>=3&&l!==estado.letra);if(!op.length)op=Object.keys(n).filter(l=>l!==estado.letra);if(!op.length)op=Object.keys(n);estado.letra=op[Math.floor(Math.random()*op.length)]||""}
 function iniciar(){ligarAudio();if(!preparar())return alert("Marque pelo menos um universo na sala.");
-const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:Object.fromEntries(ordem.map(i=>[i,jogadores[i].nome||jogadores[i]])),vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("fotos").set(Object.fromEntries(ordem.map(i=>[i,jogadores[i].foto||""])));sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
+const ordem=Object.keys(jogadores);estado={fase:"jogo",config,host:eu,ordem,nomes:Object.fromEntries(ordem.map(i=>[i,jogadores[i].nome||jogadores[i]])),vidas:Object.fromEntries(ordem.map(i=>[i,config.vidas])),pontos:Object.fromEntries(ordem.map(i=>[i,0])),vez:ordem[0],letra:"",prazo:agora()+turnoMs(),msg:""};if(config.modo==="iniciais")sortearLetra();digitando="";sala.child("digitando").remove();sala.child("fotos").set(Object.fromEntries(ordem.map(i=>[i,jogadores[i].foto||""])));sala.child("elenco").set(lista);sala.child("feitos").set([]);salvaEstado();tela("partida");desenhar()}
 function julgar({id,texto}){if(!host||!lista||!estado||estado.fase!=="jogo"||id!==estado.vez)return;const cru=letras(String(texto)),t=norm(String(texto));if(!t)return;estado.ultimo={id,texto:String(texto).slice(0,30)};const{c,rep}=achar(t);
 if(!c){if(rep)estado.msg=rep.n+" já foi dito.";else if(config.modo==="morte"){estado.vidas[id]--;estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\". "+estado.nomes[id]+" perdeu uma vida.";proximo()}else estado.msg="Não encontrei \""+String(texto).slice(0,40)+"\"."}
 else{const usado=c.k.includes(t)?cru:letras(c.k.find(k=>quase(t,k))||c.n);
 if(config.modo!=="morte"&&estado.letra&&usado[0]!==estado.letra)estado.msg="Precisa começar com "+estado.letra.toUpperCase()+".";
-else{feitos.add(c);sala.child("feitos").set([...feitos].map(x=>x.n));if(config.modo==="corrente"){const l=usado.slice(-1);estado.letra=lista.some(x=>!feitos.has(x)&&x.k.some(k=>k[0]===l))?l:""}estado.msg=estado.nomes[id]+": "+c.n;proximo()}}
+else{feitos.add(c);estado.pontos=estado.pontos||{};estado.pontos[id]=(estado.pontos[id]||0)+1;sala.child("feitos").set([...feitos].map(x=>x.n));if(config.modo==="corrente"){const l=usado.slice(-1);estado.letra=lista.some(x=>!feitos.has(x)&&x.k.some(k=>k[0]===l))?l:""}estado.msg=estado.nomes[id]+": "+c.n;proximo()}}
 salvaEstado()}
 function relogioHost(){if(!host||!estado||estado.fase!=="jogo"||agora()<estado.prazo)return;if(digitando)estado.ultimo={id:estado.vez,texto:digitando};estado.vidas[estado.vez]--;estado.msg="Tempo esgotado para "+estado.nomes[estado.vez]+".";proximo();salvaEstado()}
 function saiu(id){if(!estado||estado.fase!=="jogo"||!estado.vidas[id])return;const vez=estado.vez===id;estado.vidas[id]=0;if(vez||estado.ordem.filter(i=>estado.vidas[i]>0).length<2)proximo();salvaEstado()}
 // sair só tira você da sala: se era o host, outro jogador assume; a sala só some se ficar vazia
-async function sair(){try{if(sala&&eu){const outros=Object.keys(jogadores).filter(id=>id!==eu);
+async function sair(){esquecerSala();try{if(sala&&eu){const outros=Object.keys(jogadores).filter(id=>id!==eu);
 sala.child("jogadores/"+eu).onDisconnect().cancel();
 if(!outros.length)await sala.remove();
 else{if(host&&estado&&estado.fase==="jogo"&&estado.vidas[eu]){const vez=estado.vez===eu;estado.vidas[eu]=0;estado.msg=estado.nomes[eu]+" saiu da partida.";if(vez||estado.ordem.filter(i=>estado.vidas[i]>0).length<2)proximo();await salvaEstado()}
@@ -170,6 +183,9 @@ $("criar").onclick=()=>entrar(true);$("entrar").onclick=()=>entrar(false);$("ini
 $("entrarGoogle").onclick=entrarGoogle;$("sairConta").onclick=()=>firebase.auth().signOut();
 $("salvarPerfil").onclick=salvarNomePerfil;$("trocarFoto").onclick=()=>$("fotoArquivo").click();$("apagarConta").onclick=apagarConta;
 $("fotoArquivo").onchange=e=>trocarFotoPerfil(e.target.files[0]);
+$("voltarSala").onclick=async()=>{if(!sala)return;$("voltarSala").disabled=true;$("fimAviso").textContent="Aguardando os outros decidirem...";await sala.child("voltas/"+eu).set(true);verificarVoltas()};
+$("sairFim").onclick=sair;
+mostrarUltimaSala();
 ligar(); // já mostra o perfil se a pessoa entrou antes
 // sem caixa visível: tocar na tela ou começar a digitar foca o campo escondido
 $("partida").onclick=()=>{ligarAudio();if(estado&&estado.fase==="jogo"&&estado.vez===eu)$("palpite").focus({preventScroll:true})};

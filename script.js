@@ -84,3 +84,5 @@ fetch("catalogo.json").then(r=>r.ok?r.json():[]).then(c=>{cfg.vistos=cfg.vistos|
 // apelidos extras, mantidos à mão em apelidos.json
 let apelidos={};
 fetch("apelidos.json").then(r=>r.ok?r.json():{}).then(a=>Object.entries(a).forEach(([n,l])=>apelidos[chave(n)]=l.map(norm))).catch(()=>{});
+// guarda o jogo e o catálogo no cache do aparelho (personagens importados já ficam no localStorage)
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});

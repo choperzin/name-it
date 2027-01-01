@@ -145,3 +145,6 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 #mesa .coracoes{order:4;align-self:flex-start;justify-content:center}
 }
 #mesa .coracoes.reserva{visibility:hidden}
+#fimOnline{max-width:420px;margin:14px auto}
+#ranking{text-align:left;margin:8px auto}
+#ranking li{justify-content:space-between}

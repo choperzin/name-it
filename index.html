@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Name It</title>
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <main>
@@ -83,6 +83,7 @@
 <button id="criar">Criar sala</button>
 <input id="codigo" placeholder="Código da sala" maxlength="5">
 <button id="entrar">Entrar</button>
+<button id="reentrarSala" hidden></button>
 <div id="onaviso" aria-live="polite"></div>
 <small>Quem cria a sala configura a partida e escolhe os universos dentro da sala.</small>
 <div><button data-ir="menu">Voltar</button></div>
@@ -117,6 +118,13 @@
 <div><b id="pede"></b></div>
 <div id="onmsg" aria-live="polite"></div>
 <div id="pecas" aria-live="polite" aria-label="O que o jogador da vez está digitando"></div>
+<div id="fimOnline" hidden>
+<h2>Ranking</h2>
+<ol id="ranking"></ol>
+<button id="voltarSala">Voltar para a sala</button>
+<button id="sairFim">Sair da sala</button>
+<div id="fimAviso" aria-live="polite"></div>
+</div>
 <ul id="mesa"></ul>
 <form id="fp"><input id="palpite" autocomplete="off" maxlength="30" aria-label="Nome do personagem"></form>
 </section>
@@ -125,7 +133,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="script.js?v=13"></script>
-<script src="multiplayer.js?v=13"></script>
+<script src="script.js?v=14"></script>
+<script src="multiplayer.js?v=14"></script>
 </body>
 </html>
