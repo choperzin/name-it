@@ -8,7 +8,7 @@ async function api(query, variables) {
     await espera(2500);
     const r = await fetch("https://graphql.anilist.co", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "NameIt/1.0 (jogo de navegador; catalogo)" },
       body: JSON.stringify({ query, variables }),
     });
     if (r.ok) return (await r.json()).data;
