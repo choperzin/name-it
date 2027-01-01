@@ -22,13 +22,25 @@ if(firebase.auth)firebase.auth().onAuthStateChanged(mudouUsuario);return true}
 async function mudouUsuario(user){usuario=user;
 if(!user){perfil=null;$("perfilFoto").hidden=true;$("perfilNome").textContent="Jogando como convidado";$("perfilStats").textContent="Entre com o Google para guardar apelido, foto e vitórias.";$("entrarGoogle").hidden=false;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=true;return}
 try{const ref=db.ref("usuarios/"+user.uid);perfil=(await ref.get()).val();
-if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil)}
+if(!perfil){perfil={apelido:(user.displayName||"Jogador").slice(0,16),foto:user.photoURL||"",partidas:0,vitorias:0};await ref.set(perfil);
+let tentativa=perfil.apelido;while(!(await reservarApelido(tentativa)))tentativa=(perfil.apelido.slice(0,12)+Math.floor(100+Math.random()*900)).slice(0,16);
+if(tentativa!==perfil.apelido){perfil.apelido=tentativa;await ref.child("apelido").set(tentativa)}}
+else if(!(await reservarApelido(perfil.apelido)))aviso("Seu apelido já está em uso por outra conta. Escolha outro e toque em Salvar nome.")
 if(perfil.apelido)$("apelido").value=perfil.apelido;
 $("perfilFoto").src=perfil.foto||user.photoURL||"";$("perfilFoto").hidden=!$("perfilFoto").src;
 $("perfilNome").textContent=perfil.apelido;$("perfilStats").textContent=perfil.partidas+" partidas · "+perfil.vitorias+" vitórias";
 $("entrarGoogle").hidden=true;$("sairConta").hidden=$("trocarFoto").hidden=$("salvarPerfil").hidden=false}catch(e){aviso("Entrei na conta, mas não consegui carregar o perfil. Confira as regras do Firebase.")}}
 // nome e foto do perfil são escolhidos pelo jogador, não vêm do Gmail
+// apelido de perfil é único, como um identificador: fica reservado em apelidos/<chave>
+const chaveApelido=nome=>nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+async function reservarApelido(nome){const chave=chaveApelido(nome);if(!chave||!usuario)return false;
+const resultado=await db.ref("apelidos/"+chave).transaction(atual=>atual===null||atual===usuario.uid?usuario.uid:undefined);
+if(!resultado.committed||resultado.snapshot.val()!==usuario.uid)return false;
+const antiga=perfil&&chaveApelido(perfil.apelido||"");
+if(antiga&&antiga!==chave)db.ref("apelidos/"+antiga).transaction(atual=>atual===usuario.uid?null:atual);
+return true}
 async function salvarNomePerfil(){if(!usuario||!perfil)return;const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");
+if(!(await reservarApelido(nome)))return aviso("Esse apelido já está em uso. Escolha outro.");
 perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome;aviso("Nome salvo no perfil.")}
 function trocarFotoPerfil(arquivo){if(!usuario||!perfil||!arquivo)return;const img=new Image();
 img.onload=async()=>{const lado=Math.min(img.width,img.height),canvas=document.createElement("canvas");canvas.width=canvas.height=192;
@@ -44,12 +56,17 @@ else if(e.code==="auth/popup-blocked"||e.code==="auth/cancelled-popup-request")f
 else if(e.code!=="auth/popup-closed-by-user")aviso("Não consegui entrar com o Google ("+(e.code||e.message)+").")}}
 async function entrar(criar){ligarAudio();const nome=$("apelido").value.trim().slice(0,16);if(!nome)return aviso("Escreva um apelido.");if(!ligar())return;
 const cod=criar?Math.random().toString(36).slice(2,7).toUpperCase():$("codigo").value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(cod))return aviso("O código tem 5 letras ou números.");
-try{sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
+try{
+if(usuario&&perfil&&perfil.apelido!==nome){if(!(await reservarApelido(nome)))return aviso("Esse apelido já está em uso. Escolha outro.");
+perfil.apelido=nome;await db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome}
+else if(!usuario){const dono=(await db.ref("apelidos/"+chaveApelido(nome)).get()).val();
+if(dono)return aviso("Esse apelido pertence a um perfil. Entre com o Google ou escolha outro.")}
+sala=db.ref("salas/"+cod);const atual=(await sala.get()).val();
 if(!criar&&(!atual||atual.estado.fase!=="lobby"))return aviso("Sala não encontrada ou já começou.");
 if(!criar&&Object.keys(atual.jogadores||{}).length>=8)return aviso("Sala cheia.");
+if(!criar&&Object.values(atual.jogadores||{}).some(j=>chaveApelido(j.nome||j)===chaveApelido(nome)))return aviso("Já tem alguém com esse apelido na sala.");
 host=criar;const p=sala.child("jogadores").push();eu=p.key;
 if(criar){config={tempo:cfg.turno||15,vidas:cfg.onvidas||3,modo:cfg.onmodo||"corrente",universos:ativas().map(o=>o.titulo)};await sala.set({estado:{fase:"lobby",config,host:eu}})}
-if(usuario&&perfil&&perfil.apelido!==nome){perfil.apelido=nome;db.ref("usuarios/"+usuario.uid+"/apelido").set(nome);$("perfilNome").textContent=nome}
 await p.set({nome,foto:(perfil&&perfil.foto)||(usuario&&usuario.photoURL)||"",uid:usuario?usuario.uid:""});p.onDisconnect().remove();
 sala.child("jogadores").on("value",s=>{jogadores=s.val()||{};verificarHost();desenhar()});
 sala.child("digitando").on("value",s=>{digitando=(s.val()&&s.val().texto)||"";desenharPecas()});
