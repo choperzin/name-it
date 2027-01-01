@@ -158,3 +158,22 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(-
 .acoes button{flex:1;min-height:52px;font-size:20px}
 #pronto{font-size:20px;padding:12px 22px}
 @media(max-width:640px){main{padding:16px}#menu h1{font-size:52px}}
+/* revisão frontend-design: mesma identidade (papel, tinta, vermelho, Kalam/Alegreya), acabamento melhor */
+.subtitulo{font-size:21px;color:var(--soft);margin:-14px 0 26px}
+button{box-shadow:0 2px 0 rgba(0,0,0,.35);transition:transform .15s,box-shadow .15s,background .15s,color .15s,opacity .2s}
+@media(hover:hover){
+button:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 5px 0 var(--red);background:var(--red);color:#fff}
+summary:hover{color:var(--red)}
+label:hover{background:rgba(163,18,31,.05)}
+#lobby li:hover,#achados li:hover{background:rgba(163,18,31,.05)}
+}
+button:not(:disabled):active{transform:translateY(1px) scale(.98);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#menu button[data-ir="preparo"]{background:var(--red);color:#fff;font-size:25px;padding:19px 18px}
+.card{box-shadow:0 1px 4px rgba(0,0,0,.08)}
+input:not([type=checkbox]):focus{outline:none;border-bottom-width:3px}
+#preparo .acoes{position:sticky;bottom:12px;background:var(--paper);padding:8px 0}
+@media(min-width:700px){
+#universos{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+#preparo{max-width:760px}
+}
